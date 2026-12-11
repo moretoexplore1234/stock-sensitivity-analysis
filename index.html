@@ -1,0 +1,1932 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Stock Sensitivity Analysis</title>
+<style>
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --panel2:#f6f8fa; --ink:#14202b; --muted:#5b6b7a;
+  --line:#d8e0e7; --accent:#0b6e5d; --accent2:#1456a0; --gold:#9a6b12;
+  --pos:#0b7a43; --neg:#c0392b; --posbg:#e3f4ea; --negbg:#fbe9e6; --warnbg:#fdf3d8;
+  --track:#c9d6e2; --shadow:0 1px 3px rgba(16,32,48,.10),0 8px 24px rgba(16,32,48,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0d141b;--panel:#16212c;--panel2:#1b2937;--ink:#e8eff5;--muted:#9db0c0;
+  --line:#2a3b4c;--accent:#2ec4a6;--accent2:#6cb2f5;--gold:#e0b45c;
+  --pos:#4ade80;--neg:#f87171;--posbg:#123324;--negbg:#3a1d1d;--warnbg:#3a3115;
+  --track:#33475e;--shadow:0 1px 3px rgba(0,0,0,.4)}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:40px;cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding:14px 14px 60px}
+.num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+h1{font-size:clamp(24px,4.5vw,38px);line-height:1.08;margin:6px 0 6px;letter-spacing:-.02em}
+h2{font-size:19px;margin:0 0 4px;letter-spacing:-.01em}
+h3{font-size:15px;margin:0 0 6px}
+p{line-height:1.5}
+.lede{color:var(--muted);max-width:76ch;margin:0 0 14px;font-size:15.5px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+.sub{color:var(--muted);font-size:13.5px;line-height:1.45}
+.small{font-size:12.5px;color:var(--muted);line-height:1.5}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel2);
+  border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--gold);flex:none}
+.dot.live{background:var(--pos)} .dot.err{background:var(--neg)}
+/* ticker bar */
+.tickerbar{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch}
+.tickerbox{flex:1 1 260px;display:flex;gap:8px;min-width:0;max-width:100%}
+.tickerbox .btn{flex:none}
+.tickerbox input{flex:1;min-width:0;font-size:22px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+  padding:10px 14px;border:2px solid var(--line);border-radius:12px;background:var(--panel2);min-height:56px}
+.btn{border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:10px 16px;font-weight:700;font-size:15px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media(prefers-color-scheme:dark){.btn.primary{color:#06231c}}
+.btn:active{transform:translateY(1px)}
+.quick{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.quick button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 14px;font-weight:700;min-height:40px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 auto;border:1.5px solid var(--line);background:var(--panel2);border-radius:10px;
+  padding:9px 8px;font-weight:700;font-size:14px;min-height:44px}
+.seg button[aria-pressed="true"]{background:var(--accent2);border-color:var(--accent2);color:#fff}
+@media(prefers-color-scheme:dark){.seg button[aria-pressed="true"]{color:#081726}}
+/* sticky verdict */
+.verdict{position:sticky;top:0;z-index:30;background:var(--panel);border:1px solid var(--line);
+  border-radius:16px;box-shadow:var(--shadow);padding:12px 16px;margin-bottom:14px}
+.verdict-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 16px}
+@media(min-width:860px){.verdict-grid{grid-template-columns:repeat(4,1fr)}}
+.vlab{font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.vbig{font-size:clamp(26px,5vw,38px);font-weight:800;letter-spacing:-.02em;line-height:1.05}
+.vdelta{font-size:14px;font-weight:700}
+.pos{color:var(--pos)} .neg{color:var(--neg)}
+.buybox{background:var(--posbg);border-radius:12px;padding:8px 12px;margin:-4px -6px}
+.layout{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.layout>*{min-width:0}
+.card{min-width:0;overflow-wrap:break-word}
+@media(min-width:980px){.layout{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start}
+  .col-sticky{position:sticky;top:118px}}
+/* drivers */
+.driver{padding:14px 0;border-bottom:1px solid var(--line)}
+.driver:last-child{border-bottom:none}
+.driver-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.driver-name{font-weight:800;font-size:16.5px}
+.driver-val{font-size:24px;font-weight:800;white-space:nowrap}
+.driver-why{color:var(--muted);font-size:13.5px;line-height:1.45;margin:3px 0 8px;max-width:62ch}
+.explain{background:var(--panel2);border:1px solid var(--line);border-radius:12px;
+  padding:10px 12px;margin-top:10px;font-size:14.5px;line-height:1.45}
+.explain p{margin:0 0 5px}
+.explain p:last-child{margin-bottom:0}
+.explain .live{font-weight:800;font-size:15px}
+.explain .lab{font-weight:800}
+.explain .up{color:var(--pos)} .explain .down{color:var(--neg)}
+@media(min-width:700px){.explain .dirs{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}}
+.driver.hero .driver-name{font-size:19px}
+.driver.hero .driver-val{font-size:34px;color:var(--accent2)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:48px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:var(--track)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:36px;border-radius:50%;
+  background:var(--accent2);border:3px solid var(--panel);box-shadow:0 2px 8px rgba(0,0,0,.35);margin-top:-12px}
+input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:var(--track)}
+input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:var(--accent2);border:3px solid var(--panel)}
+.range-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:-6px}
+.switch{display:flex;gap:10px;align-items:flex-start;background:var(--panel2);border:1px solid var(--line);
+  border-radius:12px;padding:12px 14px;margin:12px 0}
+.switch input{width:26px;height:26px;flex:none;margin-top:2px;accent-color:var(--accent)}
+.switch b{font-size:15px}
+/* tables */
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+tr.total td{font-weight:800;border-top:2px solid var(--ink)}
+.scrollx{overflow-x:auto}
+@media(max-width:560px){table{font-size:12.5px}th,td{padding:7px 3px}td .btn{padding:6px 8px;font-size:13px}
+.verdict{padding:9px 12px}.vbig{font-size:23px}.vdelta{font-size:12px}.verdict-grid{gap:7px 12px}}
+/* waterfall */
+.wf-row{display:grid;grid-template-columns:118px 1fr 92px;gap:8px;align-items:center;padding:5px 0;font-size:13.5px}
+@media(max-width:560px){.wf-row{grid-template-columns:88px minmax(0,1fr) 78px;font-size:12.5px}
+.tickerbox{flex-wrap:wrap}.tickerbox input{flex:1 1 140px}.tickerbox .btn{flex:1 1 auto}}
+.wf-track{position:relative;height:22px;background:var(--panel2);border-radius:6px}
+.wf-zero{position:absolute;top:0;bottom:0;width:1.5px;background:var(--muted);opacity:.6}
+.wf-bar{position:absolute;top:3px;bottom:3px;border-radius:4px}
+.wf-bar.pos{background:var(--pos)} .wf-bar.neg{background:var(--neg)}
+.wf-amt{text-align:right;font-weight:700}
+/* pillars */
+.pillar{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.pillar:last-child{border-bottom:none}
+.pillar b{font-size:15px}
+.pillar .why{grid-column:1/-1;color:var(--muted);font-size:13.5px;line-height:1.45}
+.meter{width:110px;height:12px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;overflow:hidden;align-self:center}
+.meter i{display:block;height:100%;background:var(--accent)}
+.score{font-weight:800;white-space:nowrap}
+/* forms */
+.grid2{display:grid;gap:10px}
+@media(min-width:640px){.grid2{grid-template-columns:1fr 1fr}}
+.field label{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);
+  border-radius:10px;background:var(--panel2);min-height:46px;font-size:15px}
+details{border:1px solid var(--line);border-radius:12px;padding:4px 14px;background:var(--panel);margin-bottom:14px}
+summary{font-weight:800;font-size:15.5px;padding:12px 0;cursor:pointer;min-height:44px}
+.log{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word;
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:220px;overflow:auto}
+.note{background:var(--warnbg);border-radius:12px;padding:12px 14px;font-size:13.5px;line-height:1.5}
+a{color:var(--accent2)}
+.presetrow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.presetrow button{border:1.5px solid var(--accent2);color:var(--accent2);background:var(--panel);
+  border-radius:999px;padding:9px 15px;font-weight:700;min-height:44px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:700px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi .v{font-size:20px;font-weight:800}
+.context{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 2px}
+footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:20px}
+.parse-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;
+  padding:10px 0;border-bottom:1px solid var(--line)}
+.parse-row:last-child{border-bottom:none}
+.parse-row .why{grid-column:1/-1;color:var(--muted);font-size:13.5px;line-height:1.45}
+.parse-row input[type=number]{width:104px;padding:8px 10px;border:1.5px solid var(--line);
+  border-radius:10px;background:var(--panel2);min-height:44px;font-size:16px;font-weight:700}
+.parse-row select{padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;
+  background:var(--panel2);min-height:44px;font-size:15px;font-weight:700;max-width:170px}
+.mic-live{background:var(--negbg)!important;border-color:var(--neg)!important;color:var(--neg)!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>What happens to earnings if…?</h1>
+  <p class="lede">Type a ticker, drag the bars, and watch revenue, net earnings, EPS and a
+  Graham/Buffett-style fair value move in real time. Bank of America and NVIDIA are worked
+  examples built from their latest filings; any other ticker pulls its filed financials from
+  SEC EDGAR (free) and gets the driver set that fits its business.</p>
+  <div class="context" id="macroContext"></div>
+  <p style="margin:10px 0 0"><a class="pill" style="text-decoration:none;color:var(--ink);min-height:40px"
+    href="https://buymeacoffee.com/carlmeiselman" target="_blank" rel="noopener noreferrer">☕ Buy me a coffee — support this free app</a></p>
+</header>
+
+<section class="card" aria-label="Ticker and data">
+  <div class="tickerbar">
+    <div class="tickerbox">
+      <input id="tickerInput" value="BAC" maxlength="12" autocomplete="off" autocapitalize="characters"
+             aria-label="Stock ticker" placeholder="Ticker, e.g. BAC">
+      <button class="btn primary" id="loadBtn">Load stock</button>
+    </div>
+    <div style="flex:1 1 240px">
+      <div class="vlab" style="margin-bottom:5px">Driver template</div>
+      <div class="seg" id="templateSeg" role="group" aria-label="Driver template">
+        <button data-template="bank" aria-pressed="true">🏦 Bank</button>
+        <button data-template="chips" aria-pressed="false">💾 AI chips</button>
+        <button data-template="general" aria-pressed="false">🏢 General</button>
+      </div>
+    </div>
+  </div>
+  <div class="quick">
+    <span class="sub" style="align-self:center;font-weight:700">Try:</span>
+    <button data-quick="BAC">BAC — Bank of America</button>
+    <button data-quick="NVDA">NVDA — NVIDIA</button>
+    <button data-quick="JPM">JPM</button>
+    <button data-quick="AMD">AMD</button>
+    <button data-quick="AAPL">AAPL</button>
+    <button data-quick="XOM">XOM</button>
+  </div>
+  <p style="margin:12px 0 0"><span class="pill"><span class="dot" id="statusDot"></span><span id="statusText">Embedded baseline</span></span>
+  <span class="sub" id="companyLine" style="margin-left:8px"></span></p>
+  <p class="small" id="baselineNote" style="margin:8px 0 0"></p>
+</section>
+
+<div class="verdict" aria-live="polite">
+  <div class="verdict-grid">
+    <div><div class="vlab">Scenario EPS (next 12 mo)</div>
+      <div class="vbig num" id="vEps">—</div><div class="vdelta num" id="vEpsDelta">—</div></div>
+    <div><div class="vlab">Net earnings to common</div>
+      <div class="vbig num" id="vNet">—</div><div class="vdelta num" id="vNetDelta">—</div></div>
+    <div><div class="vlab">Estimated fair value / share</div>
+      <div class="vbig num" id="vFair">—</div><div class="vdelta num" id="vFairDelta">—</div></div>
+    <div class="buybox"><div class="vlab">Good purchase price (after margin of safety)</div>
+      <div class="vbig num pos" id="vBuy">—</div><div class="vdelta num" id="vBuyDelta">—</div></div>
+  </div>
+</div>
+
+<section class="card" aria-label="Custom scenario">
+  <h2>Describe your own scenario</h2>
+  <p class="sub">Type it in plain words — or tap the microphone and say it — then apply it.
+  The app reads your words on this device (no AI service, no key) and moves the bars for the
+  active template, so earnings, EPS, fair value and the buy price update like any preset.
+  It shows you exactly how it read your scenario, and you can tweak or undo every setting.</p>
+  <div class="presetrow" id="customExamples"></div>
+  <div class="field">
+    <label for="customText">Your scenario</label>
+    <textarea id="customText" rows="3" style="font-size:16.5px;line-height:1.45"
+      placeholder="e.g. Fed cuts twice, recession hits, unemployment jumps, trading revenue falls 15%"></textarea>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <button class="btn" id="micBtn" type="button">🎙 Speak scenario</button>
+    <button class="btn primary" id="applyCustomBtn" type="button">Apply scenario → move the bars</button>
+    <button class="btn" id="undoCustomBtn" type="button" disabled>↩ Undo last apply</button>
+  </div>
+  <p class="small" id="speechStatus" style="margin:8px 0 0"></p>
+  <p class="small" style="margin:4px 0 0">Voice: this page sends no audio anywhere itself, but the
+  browser's built-in speech recognition may use the browser vendor's service to transcribe.
+  Typing always works and stays on this device.</p>
+  <div id="parseSummary" style="margin-top:12px"></div>
+  <div class="tickerbox" style="margin-top:12px">
+    <input id="customName" placeholder="Name for this custom scenario (optional)"
+      style="font-size:16px;font-weight:600;text-transform:none;letter-spacing:0;min-height:52px"
+      aria-label="Custom scenario name">
+    <button class="btn" id="saveCustomBtn" type="button">Save as named scenario</button>
+  </div>
+  <p class="small" style="margin:6px 0 0">Saving keeps your original words attached to the scenario
+  in the compare table below (and in the JSON export).</p>
+</section>
+
+<div class="layout">
+<div>
+  <section class="card">
+    <h2 id="driversTitle">Move the bars</h2>
+    <p class="sub" id="driversSub"></p>
+    <div class="presetrow" id="presetRow"></div>
+    <label class="switch"><input type="checkbox" id="cascadeToggle" checked>
+      <span><b>Auto follow-through</b><br><span class="sub" id="cascadeText"></span></span></label>
+    <div id="drivers"></div>
+    <button class="btn" id="resetBtn" style="margin-top:14px">↺ Reset all bars to baseline</button>
+  </section>
+
+  <section class="card">
+    <h2>Save &amp; compare your scenarios</h2>
+    <p class="sub">Name the current set of bars and save it. Saved scenarios live in this tab;
+    export them as a file to keep or share (that file also works on GitHub Pages).</p>
+    <div class="tickerbox" style="margin:10px 0">
+      <input id="scenarioName" placeholder="Scenario name, e.g. Fed hikes twice" style="font-size:16px;font-weight:600;text-transform:none;letter-spacing:0" aria-label="Scenario name">
+      <button class="btn primary" id="saveScenarioBtn">Save scenario</button>
+    </div>
+    <div class="scrollx"><table id="scenarioTable"></table></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn" id="exportBtn">⬇ Export scenarios (JSON)</button>
+      <button class="btn" id="importBtn">⬆ Import scenarios</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+      <button class="btn" id="downloadAppBtn">⬇ Download this app (one HTML file for GitHub Pages)</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Bear / base / bull — probability-weighted</h2>
+    <p class="sub">Three ready-made futures for this business. Drag the weights to your own odds;
+    they are normalised to 100% and blended into one expected value.</p>
+    <div id="probSliders"></div>
+    <div class="scrollx"><table id="probTable"></table></div>
+    <p style="font-size:17px;margin:12px 0 0">Probability-weighted fair value:
+      <b class="num" id="expectedValue">—</b> &nbsp;·&nbsp; weighted buy price:
+      <b class="num pos" id="expectedBuy">—</b></p>
+  </section>
+</div>
+
+<div class="col-sticky">
+  <section class="card">
+    <h2>Where the change comes from</h2>
+    <p class="sub">Each bar is that driver's pre-tax contribution vs baseline, in $ billions.
+    This is the flow-through: macro → business lines → earnings.</p>
+    <div id="waterfall" style="margin-top:10px"></div>
+    <div class="scrollx" style="margin-top:12px"><table id="incomeTable"></table></div>
+    <p class="small" id="extraLines"></p>
+  </section>
+
+  <section class="card">
+    <h2>What is it worth? (Graham &amp; Buffett checks)</h2>
+    <p class="sub">Three lenses on the <b>scenario</b> EPS. Drag the assumptions — they are yours to argue with.</p>
+    <div id="valuationDrivers"></div>
+    <div class="scrollx"><table id="valuationTable"></table></div>
+    <p class="small">Fair value blends the P/E value and the owner-earnings DCF. The Graham Number
+    (√(22.5 × EPS × book value)) is shown as a conservative cross-check — Graham designed it for
+    ordinary industrials, so it understates great franchises and banks with big fee businesses.
+    The buy price is fair value minus your margin of safety: Graham's core idea that you should
+    only buy when price is well below value, so being wrong still doesn't hurt much.</p>
+  </section>
+
+  <section class="card">
+    <h2>Moat &amp; quality — the eight pillars</h2>
+    <p class="sub">A quality checklist in the spirit of Graham, Buffett and Fisher (not a quote from
+    any of them): moat, pricing power, returns on capital, financial strength, earnings quality,
+    growth runway, capital allocation, and valuation. Scored 0–5 from the filed numbers where
+    computable; estimates are labelled.</p>
+    <p style="font-size:17px">Overall: <b class="num" id="pillarTotal">—</b> <span class="sub" id="pillarVerdict"></span></p>
+    <div id="pillars"></div>
+  </section>
+</div>
+</div>
+
+<details>
+  <summary>Baseline numbers (from the filings — edit any of them)</summary>
+  <p class="sub">The model starts from these and applies your bars as changes, so the baseline always
+  ties to the filing. Annualised run-rate where noted. Edit and everything recalculates.</p>
+  <div class="grid2" id="baselineFields" style="margin:12px 0"></div>
+  <div class="kpis" id="baselineKpis"></div>
+</details>
+
+<details>
+  <summary>Live data sources &amp; optional free API keys</summary>
+  <div class="note" style="margin:10px 0"><b>Honest note:</b> Google Finance, Claude and ChatGPT do
+  not offer a free public financial-data API you can embed in a page like this, so this app does not
+  pretend to use them. It uses genuinely free sources instead: <b>SEC EDGAR</b> for filed financials
+  and <b>Stooq</b> for quotes — no key, no server, works on GitHub Pages. If a fetch is blocked
+  (some SEC endpoints don't send CORS headers to browsers), the app says so and falls back to the
+  embedded filing baseline, clearly labelled — never dressed up as live.</div>
+  <div class="grid2">
+    <div class="field"><label>Financial Modeling Prep API key (optional, free tier)</label>
+      <input id="keyFmp" type="password" autocomplete="off" placeholder="Paste key — held in this tab only"></div>
+    <div class="field"><label>Alpha Vantage API key (optional, free tier)</label>
+      <input id="keyAv" type="password" autocomplete="off" placeholder="Paste key — held in this tab only"></div>
+    <div class="field"><label>FRED API key (optional, free — macro series)</label>
+      <input id="keyFred" type="password" autocomplete="off" placeholder="Paste key — held in this tab only"></div>
+    <div class="field"><label>CORS proxy prefix (optional — e.g. your own Cloudflare Worker)</label>
+      <input id="proxyPrefix" autocomplete="off" placeholder="https://your-worker.example/?url="></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">
+    <button class="btn" id="fetchQuoteBtn">Fetch live quote (Stooq / key)</button>
+    <button class="btn" id="fetchFilingsBtn">Fetch filings (SEC EDGAR)</button>
+    <button class="btn" id="fetchFredBtn">Fetch Fed funds + 10-yr (FRED key)</button>
+  </div>
+  <p class="sub">Keys are kept in memory in this tab only — never written into the page, and sent only to that provider when you press fetch (as a query parameter, the way those free APIs require). If you set a CORS proxy above, requests — including key-bearing ones — pass through it, so only use a proxy you control.</p>
+  <div class="log" id="dataLog">Data log will appear here.</div>
+</details>
+
+<details>
+  <summary>How the model works, and its limits</summary>
+  <div class="small" style="font-size:14px;color:var(--ink)">
+  <p><b>Bank template.</b> The rate bar is anchored to Bank of America's own disclosed sensitivity:
+  at 30 Sep 2026 a +100bp parallel shift was estimated to add <b>$1.4B</b> to net interest income over
+  the next 12 months, and −100bp to subtract <b>$1.9B</b> — the bank gains less from hikes than it
+  loses from cuts, because deposit costs catch up. A +25bp hike alone is therefore about +$0.35B
+  pre-tax (≈ +4¢ EPS) before follow-through. Credit: each +1pp of unemployment is modelled as
+  roughly +25bp of net charge-offs on $1.25T of loans (≈ $3.1B of extra provisions). Wealth fees
+  follow equity markets with a lag; trading and investment-banking fees follow activity sliders;
+  long rates hit tangible book value through AOCI on the bond book (estimate ≈ −$6B after tax per
+  +100bp, hedged) and trim CET1. Other banks scale these coefficients by revenue — an estimate.</p>
+  <p><b>Chips template.</b> Revenue is built multiplicatively — units × price (ASP) × share kept ×
+  data-centre capex cycle × export-control haircut — then gross margin, opex, tax and buybacks flow
+  to EPS. Competition both takes share and pressures price (the auto follow-through links them).
+  Incremental revenue carries roughly the gross margin to pre-tax profit; price changes carry more,
+  because the chips cost the same to make.</p>
+  <p><b>General template.</b> Revenue growth, pricing/competition, demand, margins, opex, interest
+  cost, buybacks and tax — the same skeleton with your company's filed baseline.</p>
+  <p><b>Limits.</b> This is a sensitivity tool, not a forecast and not investment advice. Elasticities
+  beyond the disclosed NII sensitivity are transparent estimates you can override with the bars.
+  It does not model management reactions, hedging changes, litigation, or one-off charges (BAC's
+  Q3 2026 included a $1.2B non-deductible regulatory settlement; the baseline here is the adjusted
+  run-rate excluding it). Valuation is only as good as the P/E, growth and discount rate you choose.</p>
+  </div>
+</details>
+
+<footer>
+  <p><b>Sources (embedded snapshot, 11 Dec 2026).</b>
+  BAC: Q3 2026 release &amp; 10-Q for quarter ended 30 Sep 2026 — revenue $30.0B, NII $16.4B
+  ($16.6B FTE), adjusted net income $8.1B / EPS $1.08 excluding the $1.2B regulatory charge,
+  loans $1.25T, deposits $2.04T, CET1 10.9%, tangible book $29.14, +100bp NII sensitivity +$1.4B /
+  −100bp −$1.9B; price $45.32 at 10 Dec 2026 close.
+  NVDA: Q3 FY27 10-Q (quarter ended 25 Oct 2026, filed 9 Dec) — revenue $115.8B, data-centre $107.6B,
+  gross margin 74.8%, net income $65.3B, EPS $2.70; price $125.57 at 10 Dec 2026 close.
+  Macro: FOMC 9 Dec 2026 raised fed funds to 4.00–4.25%, median dot 4.6% end-2027, GDP 2.9% (2026) /
+  2.5% (2027), unemployment 4.1–4.2%; 10-yr Treasury ≈4.92% on 10 Dec.
+  Live fetches, when they succeed, replace the snapshot and are timestamped in the data log.</p>
+  <p>Single self-contained HTML file — download it above and drop it into a GitHub repo as
+  <span class="num">index.html</span> to host on GitHub Pages. No server, no build step, no paid keys required.</p>
+  <p>Free to use — if it helped your thinking, you can
+  <a href="https://buymeacoffee.com/carlmeiselman" target="_blank" rel="noopener noreferrer">☕ buy me a coffee</a>
+  to support the app.</p>
+</footer>
+</div>
+
+<script>
+"use strict";
+/* ============ helpers ============ */
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const fmt$=v=>(v<0?"−$":"$")+Math.abs(v).toFixed(2);
+const fmtB=v=>(v<0?"−$":"$")+Math.abs(v).toFixed(1)+"B";
+const fmtSignedB=v=>(v>=0?"+$":"−$")+Math.abs(v).toFixed(2)+"B";
+const fmtPct=(v,d=1)=>(v>=0?"+":"−")+Math.abs(v).toFixed(d)+"%";
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ============ embedded baselines (filings snapshot 11 Dec 2026) ============ */
+const EMBEDDED={
+ BAC:{ticker:"BAC",name:"Bank of America Corporation",template:"bank",price:45.32,shares:7.04,
+   revenue:119.8,netCommon:30.4,eps:4.32,bvps:39.26,tbvps:29.14,roe:11,roic:9,grossMargin:55,opMargin:34,
+   debtEquity:1.1,divYield:2.8,growth:6,pe:11,dcfGrowth:4,discount:10,tax:24,expense:74.0,
+   source:"Embedded baseline — BAC Q3 2026 10-Q (quarter ended 30 Sep 2026), adjusted run-rate annualised (excl. $1.2B regulatory charge). Price: 10 Dec 2026 close. Not live.",
+   note:"Q3 2026: revenue $30.0B, NII $16.4B, adj. EPS $1.08, loans $1.25T, deposits $2.04T, CET1 10.9%, TBV $29.14. Disclosed NII sensitivity: +100bp → +$1.4B, −100bp → −$1.9B over 12 months."},
+ NVDA:{ticker:"NVDA",name:"NVIDIA Corporation",template:"chips",price:125.57,shares:24.18,
+   revenue:463.4,netCommon:261.1,eps:10.80,bvps:7.5,tbvps:7.5,roe:90,roic:70,grossMargin:74.8,opMargin:67,
+   debtEquity:0.15,divYield:0.03,growth:60,pe:16,dcfGrowth:16,discount:11,tax:15,expense:36.6,
+   source:"Embedded baseline — NVDA Q3 FY27 10-Q (quarter ended 25 Oct 2026, filed 9 Dec 2026), annualised run-rate. Price: 10 Dec 2026 close. Not live.",
+   note:"Q3 FY27: revenue $115.8B (+103% YoY), data-centre $107.6B (93% of sales), gross margin 74.8%, net income $65.3B, EPS $2.70. Guidance next quarter: $130B revenue, 71–72% gross margin, no China data-centre compute assumed."}
+};
+const CIK={BAC:70858,NVDA:1045810,JPM:19617,WFC:72971,C:831001,GS:886982,MS:895421,USB:36104,PNC:713676,
+ AAPL:320193,MSFT:789019,AMZN:1018724,GOOGL:1652044,GOOG:1652044,META:1326801,TSLA:1318605,AMD:2488,
+ AVGO:1730168,INTC:50863,MU:723125,QCOM:804328,TXN:97476,AMAT:6951,LRCX:707549,ARM:1973239,SMCI:1375365,
+ XOM:34088,CVX:93410,WMT:104169,HD:354950,UNH:731766,JNJ:200406,V:1403161,MA:1141391,"BRK-B":1067983,
+ BRKB:1067983,LLY:59478,AVGO2:1730168,NFLX:1065280,COST:909832,PG:80424,KO:21344,PEP:77476,DIS:1744489,
+ CRM:1108524,ORCL:1341439,ADBE:796343,CSCO:858877,IBM:51143,GE:40545,CAT:18230,BA:12927,F:37996,GM:1467858};
+
+/* ============ driver definitions ============ */
+const DRIVERS={
+bank:[
+ {id:"fed",hero:true,label:"Fed interest rate change",unit:"%",min:-2,max:2,step:.25,def:0,
+  why:"The big one. BAC is 'asset sensitive': loans reprice faster than deposits, so hikes help net interest income — but cuts hurt more than hikes help (disclosed: +100bp → +$1.4B NII, −100bp → −$1.9B).",
+  seg:[-1,-.5,-.25,0,.25,.5,1],segFmt:v=>(v>0?"+":"")+v.toFixed(2)},
+ {id:"longRate",label:"Long-term rates (10-yr Treasury)",unit:"%",min:-1.5,max:1.5,step:.05,def:0,
+  why:"Long rates drive mortgage/loan pricing and the bond book. Higher long rates = unrealised losses (AOCI) hitting tangible book value and CET1 capital, even though EPS barely moves."},
+ {id:"curve",label:"Yield curve shape",type:"seg",def:0,
+  why:"Banks borrow short and lend long. A steeper curve widens that spread; a flatter/inverted curve squeezes it.",
+  seg:[-1,0,1],segLabels:["Flatter","Unchanged","Steeper"]},
+ {id:"depositPressure",label:"Deposit pricing pressure",unit:"bp",min:-25,max:25,step:1,def:0,
+  why:"Extra interest BAC must pay to keep deposits (above the disclosed sensitivity). +10bp on $2.04T of deposits ≈ −$2.0B a year. Competition from money-market funds is the usual cause."},
+ {id:"nim",label:"Net interest margin change",unit:"bp",min:-20,max:20,step:1,def:0,
+  why:"Direct NIM move on ~$3.05T of earning assets (Q3 yield was 2.16%, target 2.3%). Each 1bp ≈ $0.3B of NII. Fixed-rate assets repricing higher is the current tailwind."},
+ {id:"loanGrowth",label:"Extra loan growth vs baseline",unit:"%",min:-5,max:12,step:.5,def:0,
+  why:"Loans were $1.25T and growing ~6% YoY. Extra growth earns the spread but uses capital and adds credit risk."},
+ {id:"unemp",label:"Unemployment change",unit:"pp",min:-1,max:3,step:.1,def:0,
+  why:"The credit channel. +1pp unemployment ≈ +25bp of loan charge-offs ≈ $3.1B more provisions. This is where recessions actually hurt banks."},
+ {id:"recession",label:"Recession?",type:"seg",def:0,
+  why:"A shortcut that moves unemployment, markets, deal activity and card spending together.",
+  seg:[0,1,2],segLabels:["None","Mild","Severe"]},
+ {id:"equities",label:"Stock market move (wealth fees)",unit:"%",min:-40,max:30,step:1,def:0,
+  why:"Merrill/Private Bank asset-management fees were $4.5B in Q3 on $5.1T client balances. Fees follow market levels with a lag (≈0.7×)."},
+ {id:"trading",label:"Trading revenue change",unit:"%",min:-40,max:40,step:1,def:0,
+  why:"Sales & trading was $5.1B in Q3 (FICC $2.6B, equities $2.5B). Volatility helps at first; a real crisis freezes client activity."},
+ {id:"ib",label:"Investment banking fees change",unit:"%",min:-60,max:60,step:1,def:0,
+  why:"IB fees were $1.8B in Q3, down 11% YoY. Deals need confident CEOs and open credit markets — hikes and volatility shut the window."},
+ {id:"card",label:"Card & consumer spending change",unit:"%",min:-15,max:15,step:.5,def:0,
+  why:"Combined card spend was $266B in Q3 (+8%). Spending drives interchange/service fees — and, if it sours, card charge-offs (3.22% in Q3)."},
+ {id:"expenses",label:"Operating expenses change",unit:"%",min:-10,max:12,step:.5,def:0,
+  why:"Adjusted expenses run ≈$74B/yr (62% efficiency ratio). Wage/tech inflation pushes up; AI and branch efficiency push down. Revenue-linked pay is added automatically."},
+ {id:"buyback",label:"Extra buybacks vs baseline",unit:"$B",min:-20,max:25,step:1,def:0,
+  why:"BAC bought back $6.0B in Q3 alone. Fewer shares = higher EPS, but buybacks consume CET1 capital (10.9% vs 10.5% minimum from Jan 2027)."},
+ {id:"tax",label:"Tax rate change",unit:"pp",min:-6,max:8,step:.5,def:0,
+  why:"Applied to scenario pre-tax profit. Note: some charges (like the $1.2B settlement) are non-deductible, so the real rate can jump."}
+],
+chips:[
+ {id:"demand",hero:true,label:"Chip demand (units sold)",unit:"%",min:-50,max:60,step:1,def:0,
+  why:"How many AI accelerators customers actually buy. Revenue was $115.8B last quarter, +103% YoY — this bar asks what if that growth stalls or reverses."},
+ {id:"asp",label:"Chip price (ASP) change",unit:"%",min:-40,max:30,step:1,def:0,
+  why:"Average selling price per system/chip. Price cuts flow almost straight to profit (the chip costs the same to make); price rises do too, in reverse."},
+ {id:"competition",label:"Share lost to competition",unit:"%",min:0,max:50,step:1,def:0,
+  why:"Custom silicon (Google TPU, Amazon Trainium), AMD, or a rival architecture taking a slice of the market. With auto follow-through on, losing share also forces price cuts."},
+ {id:"capex",label:"Data-centre capex cycle",unit:"%",min:-50,max:50,step:1,def:0,
+  why:"Hyperscaler AI spending is the demand engine — data-centre was 93% of revenue. If Microsoft/Google/Meta/Amazon pause to digest, orders pause with them."},
+ {id:"exportCtl",label:"Export controls",type:"seg",def:0,
+  why:"China restrictions already assume zero data-centre compute revenue in guidance. Tighter rules hit more countries/products; loosening reopens a market.",
+  seg:[-1,0,1,2],segLabels:["Looser","As guided","Tighter","Severe"]},
+ {id:"grossMargin",label:"Gross margin change",unit:"pp",min:-18,max:6,step:.5,def:0,
+  why:"74.8% last quarter, guided 71–72% next. New architectures, HBM memory costs and mix move this. Each 1pp on ~$460B revenue ≈ $4.6B pre-tax."},
+ {id:"opex",label:"Operating expenses change",unit:"%",min:-20,max:40,step:1,def:0,
+  why:"R&D and headcount to defend the moat. Cutting here flatters EPS today and can cost the franchise tomorrow — Buffett would ask which."},
+ {id:"fed",label:"Fed interest rate change",unit:"%",min:-2,max:2,step:.25,def:0,
+  why:"Barely touches chip EPS directly (little debt), but moves the discount rate investors apply — so it moves fair value a lot. Watch the valuation panel.",
+  seg:[-1,-.5,-.25,0,.25,.5,1],segFmt:v=>(v>0?"+":"")+v.toFixed(2)},
+ {id:"buyback",label:"Extra buybacks vs baseline",unit:"$B",min:-30,max:60,step:2,def:0,
+  why:"Fewer shares, higher EPS. At a high P/E each buyback dollar retires fewer shares — capital allocation quality matters."},
+ {id:"tax",label:"Tax rate change",unit:"pp",min:-6,max:10,step:.5,def:0,
+  why:"Global minimum taxes and where profits are booked. Applied to scenario pre-tax profit."}
+],
+general:[
+ {id:"revGrowth",hero:true,label:"Revenue growth vs baseline",unit:"%",min:-40,max:50,step:1,def:0,
+  why:"The top line. Incremental revenue carries roughly the gross margin to pre-tax profit."},
+ {id:"pricing",label:"Pricing power / competition",unit:"%",min:-25,max:20,step:1,def:0,
+  why:"Can the company raise prices, or is competition forcing cuts? Price changes flow through at a high rate — the heart of a moat."},
+ {id:"demand",label:"Demand / volume change",unit:"%",min:-40,max:40,step:1,def:0,
+  why:"Units, customers, usage. Volume carries the gross margin; losing volume also deleverages fixed costs."},
+ {id:"grossMargin",label:"Gross margin change",unit:"pp",min:-15,max:10,step:.5,def:0,
+  why:"Input costs, mix, efficiency. Each 1pp is 1% of revenue straight to pre-tax profit."},
+ {id:"opex",label:"Operating expenses change",unit:"%",min:-20,max:30,step:1,def:0,
+  why:"Wages, marketing, R&D. Discipline here is operating leverage; starving the business is false economy."},
+ {id:"fed",label:"Fed interest rate change",unit:"%",min:-2,max:2,step:.25,def:0,
+  why:"Raises interest cost on debt and, more importantly, the discount rate in valuation.",
+  seg:[-1,-.5,-.25,0,.25,.5,1],segFmt:v=>(v>0?"+":"")+v.toFixed(2)},
+ {id:"buyback",label:"Extra buybacks vs baseline",unit:"$B",min:-20,max:40,step:1,def:0,
+  why:"Fewer shares = higher EPS. Judge it against the price paid — buybacks above fair value destroy value."},
+ {id:"tax",label:"Tax rate change",unit:"pp",min:-8,max:10,step:.5,def:0,
+  why:"Applied to scenario pre-tax profit."}
+]};
+/* Plain-language logic for every bar: dir=1 means dragging right raises earnings,
+   dir=-1 means dragging right lowers them, dir=0 is a special case (see labels). */
+const EXPLAIN={
+bank:{
+ fed:{dir:1,
+  up:"the bank re-prices loans and cash faster than it raises what it pays depositors, so net interest income (interest earned minus interest paid — a bank's core 'rent' on money) grows.",
+  down:"loan yields fall fast while deposit costs are sticky, so that spread shrinks — BAC itself says a 1% cut costs more (−$1.9B) than a 1% hike gains (+$1.4B).",
+  scene:"The Fed hikes to fight inflation, or cuts because growth/jobs are weakening. +0.25% = one typical hike.",
+  watch:"Follow-through can flip the win: hikes that cause a recession bring loan defaults, weaker deal fees and lower bond values — that's why the linked bars move too."},
+ longRate:{dir:1,
+  up:"new mortgages and loans are written at higher yields, lifting interest income a little.",
+  down:"new lending earns less, trimming interest income.",
+  scene:"Bond investors demand more yield (inflation fears, heavy Treasury supply) or rush to safety and push yields down.",
+  watch:"The catch is the bond book: higher long rates make bonds the bank already owns worth less (AOCI), cutting tangible book value and CET1 capital even as EPS rises — watch that line under the waterfall. Mortgage volume also dries up."},
+ curve:{dir:1,upLab:"Pick “Steeper” → earnings rise",downLab:"Pick “Flatter” → earnings fall",
+  up:"banks borrow short-term and lend long-term; a bigger gap between long and short rates is a bigger lending spread — like buying wholesale and selling retail with a wider markup.",
+  down:"that gap narrows (or inverts), so lending earns barely more than funding costs.",
+  scene:"The Fed cuts short rates while long rates stay put (steeper), or hikes into a slowdown (flatter/inverted).",
+  watch:"An inverted curve often precedes recessions — the credit losses that follow matter more than the spread itself."},
+ depositPressure:{dir:-1,
+  up:"the bank must pay depositors more to stop money leaving for money-market funds; every extra 0.10% on ~$2 trillion of deposits costs about $2B a year.",
+  down:"depositors accept less, so funding gets cheaper and more of each loan's interest is kept.",
+  scene:"Money-market funds advertise 5%+ and customers move idle cash; or the bank's app/branches make deposits 'sticky' enough not to chase.",
+  watch:"Paying up defends the deposit base that funds cheap lending — refusing can shrink the balance sheet instead. Either way there is a cost."},
+ nim:{dir:1,
+  up:"net interest margin (the average spread earned on $3+ trillion of loans and securities) widens; each 0.01% (1bp) is roughly $0.3B a year.",
+  down:"the spread narrows — assets earn less relative to what funding costs.",
+  scene:"Old low-rate loans mature and are replaced at today's higher rates (tailwind), or deposit costs catch up (headwind).",
+  watch:"Margin can rise while total earnings fall if loan volumes shrink — rate × volume is what counts."},
+ loanGrowth:{dir:1,
+  up:"more loans outstanding means more interest collected, at roughly the lending spread on each extra dollar.",
+  down:"a shrinking loan book collects less interest, even if each loan is just as profitable.",
+  scene:"Businesses borrow to expand and households take mortgages/cards; or high rates and fear make everyone pay debt down instead.",
+  watch:"Fast loan growth uses capital and plants tomorrow's defaults — loans made carelessly in good times are the ones that sour in bad times."},
+ unemp:{dir:-1,
+  up:"more people out of work means more missed card, auto and mortgage payments, so the bank sets aside more provisions (money reserved for expected loan losses).",
+  down:"fewer job losses means fewer defaults, so provisions shrink and more profit drops through.",
+  scene:"A recession or a hiring freeze pushes unemployment up; a strong job market pulls it down.",
+  watch:"This is usually the biggest recession hit to a bank — bigger than the rate effect. +1pp here ≈ $3.1B of extra provisions in this model."},
+ recession:{dir:-1,upLab:"Pick “Mild/Severe” → earnings fall",downLab:"Back to “None” → earnings recover",
+  up:"job losses raise defaults, markets fall (wealth fees), deals freeze (banking fees) and card spending drops — several income lines sag at once.",
+  down:"with no recession those drags disappear: credit stays clean, fees and spending hold up.",
+  scene:"Rate hikes bite too hard, a credit shock hits, or consumers retrench; a 'soft landing' avoids it.",
+  watch:"In a real recession the Fed usually cuts rates too — try Severe plus Fed −1% and see which force wins (usually credit losses)."},
+ equities:{dir:1,
+  up:"Merrill/Private Bank fees are charged as a % of client balances, so rising markets mechanically raise fee income (with a lag).",
+  down:"client balances shrink, so the same % fee is taken from a smaller pile.",
+  scene:"A bull market lifts 401(k)/brokerage balances; a bear market cuts them 20%+.",
+  watch:"Fee income follows average balances, so a crash late in the year hurts next year too. Falling markets also often signal the recession that hurts credit."},
+ trading:{dir:1,
+  up:"clients trade more bonds, currencies and stocks through the bank, and each trade pays a spread/commission.",
+  down:"quiet or frozen markets mean fewer client trades and less spread income.",
+  scene:"Volatility (rate surprises, elections, crises) boosts trading at first; a true freeze or a calm, range-bound market cuts it.",
+  watch:"The sign can flip: moderate volatility helps, panic hurts — and trading revenue is the least predictable line, so investors pay a lower multiple for it."},
+ ib:{dir:1,
+  up:"more mergers, IPOs and bond deals mean more advisory and underwriting fees.",
+  down:"CEOs shelve deals when borrowing is expensive or boards are nervous, so fees dry up.",
+  scene:"Falling rates and confident stock markets reopen the deal window; hikes and volatility slam it shut.",
+  watch:"Banker pay is partly variable, so some of any fee swing is offset in expenses — the model nets that off automatically."},
+ card:{dir:1,
+  up:"more card swipes mean more interchange and service fees from merchants and cardholders.",
+  down:"consumers pull back, so swipe fees fall.",
+  scene:"Strong jobs/wages fuel spending; a squeeze on household budgets cuts it.",
+  watch:"Spending borrowed on credit cards can flip sign later: today's fee income becomes tomorrow's charge-offs if borrowers can't repay."},
+ expenses:{dir:-1,
+  up:"wages, tech and branches cost more, and every extra $1 of cost is $1 less pre-tax profit — nothing offsets it automatically.",
+  down:"cost discipline or automation drops straight to profit (a better 'efficiency ratio').",
+  scene:"Wage inflation and AI/tech investment push costs up; branch closures and automation push them down.",
+  watch:"Cutting the wrong costs (risk, compliance, service) can cost far more later — BAC's $1.2B regulatory charge is the cautionary tale."},
+ buyback:{dir:1,upLab:"Drag right/up → EPS rises (total earnings unchanged)",downLab:"Drag left/down → EPS falls (total earnings unchanged)",
+  up:"the same profit is split across fewer shares, so earnings per share (EPS) rise — total profit itself doesn't change.",
+  down:"buying back less (or issuing shares) spreads profit across more shares, trimming EPS.",
+  scene:"Excess capital and regulator approval let the bank repurchase stock; capital pressure forces it to stop.",
+  watch:"Buybacks consume CET1 capital (the safety cushion) and only create value if shares are bought below fair value — overpaying destroys value while flattering EPS."},
+ tax:{dir:-1,
+  up:"the government takes a bigger slice of pre-tax profit, leaving less for shareholders.",
+  down:"a lower tax rate leaves more of each pre-tax dollar as net earnings.",
+  scene:"Corporate tax law changes, or one-off non-deductible charges that push the effective rate up.",
+  watch:"Tax changes hit EPS one-for-one after profit is earned — they say nothing about whether the business itself got better."}
+},
+chips:{
+ demand:{dir:1,
+  up:"more AI accelerators sold at a ~75% gross margin means most of each extra sales dollar becomes profit — like a bakery whose extra loaves cost almost nothing to bake.",
+  down:"fewer chips sold removes that high-margin revenue, and fixed R&D costs are spread over fewer units.",
+  scene:"Cloud giants race to build AI data centres; or they pause to digest what they bought and orders stall.",
+  watch:"Demand borrowed from the future flips: customers who stockpiled chips can skip a year of orders even if AI use keeps growing."},
+ asp:{dir:1,
+  up:"a higher average selling price (ASP) per chip/system drops almost straight to profit, because the chip costs the same to make.",
+  down:"price cuts come almost straight out of profit for the same reason — this is the fastest way margins collapse.",
+  scene:"A new generation (faster, scarcer) commands premium prices; a rival's cheaper chip forces discounting.",
+  watch:"Lower prices can win share and volume back — but only if the demand/competition bars move with it. Price down + share flat = pure margin loss."},
+ competition:{dir:-1,
+  up:"a bigger slice of the market goes to rivals (AMD, Google's TPU, Amazon's Trainium), so those high-margin sales simply never happen.",
+  down:"toward 0% means NVIDIA keeps its share — the CUDA software ecosystem keeps customers locked in.",
+  scene:"A rival launches a chip that's cheaper or faster for common AI jobs, or a big customer switches to its own silicon.",
+  watch:"With follow-through on, losing share also forces price cuts to defend the rest — competition hits twice: volume and price."},
+ capex:{dir:1,
+  up:"hyperscalers (Microsoft, Google, Meta, Amazon) spending more on data centres means more orders — they are the customer, at 93% of revenue.",
+  down:"a capex pause or cut flows into chip orders within a quarter or two.",
+  scene:"AI revenue justifies another building spree; or investors demand returns and CFOs trim budgets.",
+  watch:"Capex is lumpy: a digestion year can look like a collapse, then spending resumes. Judge whether it's a pause or a peak."},
+ exportCtl:{dir:-1,upLab:"Pick “Tighter/Severe” → earnings fall",downLab:"Pick “Looser” → earnings rise",
+  up:"rules block sales of top chips to China (and possibly more countries), removing customers by law, not by competition.",
+  down:"loosening reopens a large market that guidance currently assumes is zero for data-centre compute.",
+  scene:"Governments tighten AI-chip export rules on national-security grounds, or negotiate them looser.",
+  watch:"Controls can backfire long-term: blocked customers fund domestic rivals, creating tomorrow's competitor."},
+ grossMargin:{dir:1,
+  up:"more of each sales dollar survives the cost of making chips (wafers, HBM memory, packaging); 1pp on ~$460B of sales ≈ $4.6B pre-tax.",
+  down:"costlier components or a cheaper product mix eats the margin on every chip sold.",
+  scene:"New architectures ramp smoothly (margin up) or HBM shortages and yield problems raise costs (margin down).",
+  watch:"Margin guided down to 71–72% next quarter — some give-back is normal when a new generation ramps; a slide toward 60% would signal real competition."},
+ opex:{dir:-1,
+  up:"more R&D and headcount cost money today, dollar-for-dollar out of profit.",
+  down:"leaner spending drops straight to EPS.",
+  scene:"An arms race in chip design and software talent; or efficiency drives after a hiring spree.",
+  watch:"Under-spending flatters EPS now and can lose the moat later — for a platform business, R&D is the moat maintenance bill."},
+ fed:{dir:0,upLab:"Drag right/up → EPS barely moves, value falls",downLab:"Drag left/down → EPS barely moves, value rises",
+  up:"with little debt, chip earnings hardly notice rates — but investors discount future profits harder, so fair value falls. Try also raising the discount-rate bar below.",
+  down:"cheaper money makes future growth worth more today, lifting fair value even if EPS is unchanged.",
+  scene:"The Fed hikes to fight inflation (growth stocks get marked down) or cuts (they get marked up).",
+  watch:"Second-order effect: high rates can make customers' data-centre financing dearer, eventually hitting the capex bar — the EPS hit arrives late, not never."},
+ buyback:{dir:1,upLab:"Drag right/up → EPS rises (total earnings unchanged)",downLab:"Drag left/down → EPS falls (total earnings unchanged)",
+  up:"the same profit split across fewer shares raises EPS; total profit is unchanged.",
+  down:"fewer buybacks leave more shares, trimming EPS growth.",
+  scene:"Huge free cash flow funds repurchases; a downturn or big acquisition diverts the cash.",
+  watch:"At a high share price each $1B retires few shares — buybacks above fair value destroy value even while EPS rises."},
+ tax:{dir:-1,
+  up:"a bigger tax slice of pre-tax profit leaves less net earnings and EPS.",
+  down:"a lower rate leaves more profit for shareholders.",
+  scene:"Global minimum taxes, or profits being booked in higher-tax places as the business shifts.",
+  watch:"One-off tax charges can make a single quarter look terrible without changing the business — check whether it's recurring."}
+},
+general:{
+ revGrowth:{dir:1,
+  up:"more sales at the company's gross margin means more profit, before any cost changes.",
+  down:"shrinking sales remove that margin while many costs stay fixed — profit falls faster than revenue.",
+  scene:"New products, new markets or share gains; or a fading product and lost customers.",
+  watch:"Growth bought by discounting shows up here but bleeds in the pricing/margin bars — look at all three together."},
+ pricing:{dir:1,
+  up:"charging more for the same product drops mostly to profit — the clearest sign of a moat (customers can't easily leave).",
+  down:"competition forcing price cuts takes profit away just as directly.",
+  scene:"A trusted brand raises prices with inflation; a new rival undercuts to win share.",
+  watch:"Push prices too far and volume eventually breaks — if you drag this far right, drag demand left a little and see if it still pays."},
+ demand:{dir:1,
+  up:"selling more units/customers adds gross-margin profit on each extra sale.",
+  down:"fewer units remove that margin and leave fixed costs uncovered.",
+  scene:"A strong economy and popular product; or recession, substitutes, or a fad fading.",
+  watch:"Volume growth that requires heavy marketing spend is worth less — check the opex bar alongside."},
+ grossMargin:{dir:1,
+  up:"each sales dollar keeps more after the direct cost of the product; 1pp = 1% of revenue straight to pre-tax profit.",
+  down:"input costs (materials, labour, shipping) or a cheaper mix eat into every sale.",
+  scene:"Efficiency, automation and richer mix lift margin; commodity spikes and discounting crush it.",
+  watch:"Margin up because prices rose is pricing power; margin up because quality was cut can cost demand later."},
+ opex:{dir:-1,
+  up:"wages, marketing and R&D cost more, dollar-for-dollar out of profit.",
+  down:"discipline and automation drop straight to EPS (operating leverage).",
+  scene:"Wage inflation and growth investment; or restructuring and AI-driven efficiency.",
+  watch:"Starving R&D/marketing flatters this year and shrinks future revenue — the classic false economy."},
+ fed:{dir:-1,
+  up:"debt costs more to service, trimming profit — and investors discount future earnings harder, so fair value falls further.",
+  down:"cheaper borrowing lifts profit a little and fair value more.",
+  scene:"The Fed hikes against inflation or cuts into weakness.",
+  watch:"For indebted companies the real danger is refinancing a big loan at the new rate all at once, not the gradual drift shown here."},
+ buyback:{dir:1,upLab:"Drag right/up → EPS rises (total earnings unchanged)",downLab:"Drag left/down → EPS falls (total earnings unchanged)",
+  up:"the same profit across fewer shares raises EPS; total profit doesn't change.",
+  down:"fewer repurchases (or issuing shares) dilute EPS.",
+  scene:"Surplus cash returned to owners; or cash conserved in a downturn.",
+  watch:"Only good if shares are bought below fair value — EPS can rise while value per share falls."},
+ tax:{dir:-1,
+  up:"a bigger government slice of pre-tax profit leaves less for shareholders.",
+  down:"a lower rate leaves more net earnings from the same business performance.",
+  scene:"Tax law changes, expiring incentives, or profits shifting between countries.",
+  watch:"Separate one-off tax items from the recurring rate before judging earnings quality."}
+}};
+
+const CASCADE_TEXT={
+ bank:"Move the Fed bar and the follow-through moves with it: long rates ≈0.4×, unemployment, stock market, deal fees, loan growth and card spending all shift the way they usually do after hikes/cuts. Then tweak any bar yourself.",
+ chips:"Lose share to competition and prices get cut to defend it (≈0.5×); a capex downturn also drags demand. Move one bar and the linked ones follow — then override any of them.",
+ general:"Competition pressure drags pricing; rate hikes trim demand. Move one bar and the linked ones follow — then override any of them."};
+const PRESETS={
+ bank:[
+  {name:"Fed +0.25% (one hike)",v:{fed:.25}},
+  {name:"Dots path: +0.50% in 2027",v:{fed:.5}},
+  {name:"Fed cuts −1.00%",v:{fed:-1}},
+  {name:"Mild recession",v:{recession:1}},
+  {name:"Severe recession",v:{recession:2,fed:-1}},
+  {name:"Steeper curve, soft landing",v:{curve:1,loanGrowth:2,equities:8,ib:15}}],
+ chips:[
+  {name:"Demand keeps booming +25%",v:{demand:25,capex:15}},
+  {name:"Competition bites: −15% share",v:{competition:15}},
+  {name:"Price war: ASP −20%",v:{asp:-20,grossMargin:-4}},
+  {name:"Capex digestion −30%",v:{capex:-30,demand:-15}},
+  {name:"Export controls tighten",v:{exportCtl:2}},
+  {name:"AI winter",v:{demand:-30,asp:-20,competition:20,grossMargin:-8,capex:-35}}],
+ general:[
+  {name:"Growth +15%",v:{revGrowth:15}},
+  {name:"Recession",v:{demand:-15,pricing:-5,revGrowth:-5}},
+  {name:"Pricing power +5%",v:{pricing:5}},
+  {name:"Margin squeeze",v:{grossMargin:-4,opex:6}},
+  {name:"Fed +1.00%",v:{fed:1}}]};
+const BBB={ /* bear base bull */
+ bank:{bear:{name:"Bear — recession + cuts",v:{recession:2,fed:-1,loanGrowth:-3.5}},
+       base:{name:"Base — dots path",v:{fed:.5,loanGrowth:1,equities:5}},
+       bull:{name:"Bull — steep curve, strong markets",v:{fed:.25,curve:1,loanGrowth:3,equities:15,ib:30,trading:12,card:4}}},
+ chips:{bear:{name:"Bear — competition + capex pause",v:{competition:20,asp:-15,capex:-25,demand:-10,grossMargin:-6}},
+       base:{name:"Base — growth cools",v:{demand:15,capex:10,grossMargin:-2}},
+       bull:{name:"Bull — AI build-out accelerates",v:{demand:35,capex:25,asp:5,grossMargin:1}}},
+ general:{bear:{name:"Bear",v:{demand:-15,pricing:-5,grossMargin:-3}},
+       base:{name:"Base",v:{revGrowth:5}},
+       bull:{name:"Bull",v:{revGrowth:15,pricing:4,grossMargin:2}}}};
+
+/* ============ state ============ */
+let base=Object.assign({},EMBEDDED.BAC);
+let template="bank";
+let drivers={};           /* id -> value */
+let valuation={pe:11,dcfGrowth:4,discount:10,mos:28};
+let probs={bear:25,base:50,bull:25};
+let savedScenarios=[];
+let lastResult=null;
+
+function defaultDrivers(t){const d={};DRIVERS[t].forEach(x=>d[x.id]=x.def);return d;}
+drivers=defaultDrivers(template);
+
+/* ============ model engine ============ */
+function scaleFactor(){
+  if(template==="bank")return base.revenue/119.8;
+  if(template==="chips")return base.revenue/463.4;
+  return 1;
+}
+function compute(tmpl,d,b,val){
+  const s=(tmpl==="bank")?b.revenue/119.8:(tmpl==="chips")?b.revenue/463.4:1;
+  const parts=[]; let revDelta=0;
+  const add=(label,rev,pre)=>{if(Math.abs(pre)>0.0005||Math.abs(rev)>0.0005)parts.push({label,rev,pre});revDelta+=rev;};
+  let extra={};
+  if(tmpl==="bank"){
+    const fed=d.fed||0;
+    const niiRate=(fed>=0?1.4*fed:-1.9*Math.abs(fed))*s; /* disclosed, $B per 100bp: fed in % units => 1.0 = 100bp */
+    add("Fed rate → net interest income",niiRate,niiRate);
+    const lr=(d.longRate||0)*0.55*s; add("Long rates → loan/securities yields",lr,lr);
+    const cv=(d.curve||0)*0.9*s; add("Yield-curve shape → spread",cv,cv);
+    const dep=-(d.depositPressure||0)*0.204*s; add("Deposit pricing pressure",dep,dep);
+    const nim=(d.nim||0)*0.305*s; add("Net interest margin",nim,nim);
+    const lg=(d.loanGrowth||0)/100*1250*0.0216*s; add("Loan growth",lg,lg*0.92);
+    const rec=d.recession||0;
+    const unempEff=(d.unemp||0)+rec*1.1;
+    const credit=-unempEff*3.1*s; add("Credit losses / provisions",0,credit);
+    const eqEff=(d.equities||0)-rec*12;
+    const wealth=eqEff/100*18*0.7*s; add("Wealth & asset-mgmt fees",wealth,wealth);
+    const trEff=(d.trading||0)-rec*8;
+    const trading=trEff/100*20.4*s; add("Sales & trading",trading,trading);
+    const ibEff=(d.ib||0)-rec*18;
+    const ib=ibEff/100*7.2*s; add("Investment banking fees",ib,ib);
+    const cardEff=(d.card||0)-rec*4;
+    const card=cardEff/100*6.5*s; add("Card & consumer fees",card,card);
+    const comp=-(wealth+trading+ib)*0.28; add("Revenue-linked pay",0,comp);
+    const exp=-(d.expenses||0)/100*(b.expense||74); add("Operating expenses",0,exp);
+    extra.aoci=-(d.longRate||0)*6*s;               /* after-tax $B per +100bp long, estimate */
+    extra.tbvps=b.tbvps+extra.aoci/(b.shares*0.98);
+    extra.cet1=10.9+extra.aoci/(1817*s)*100;       /* pp */
+    extra.creditNote="Implied extra provisions "+fmtB(-credit)+" (unemployment effect "+unempEff.toFixed(1)+"pp).";
+  }else if(tmpl==="chips"){
+    let rev=b.revenue; const gm=b.grossMargin/100;
+    const step=(label,factor,flow)=>{const nr=rev*factor;const dr=nr-rev;add(label,dr,dr*flow);rev=nr;};
+    step("Unit demand",(1+(d.demand||0)/100),gm);
+    step("Chip price (ASP)",(1+(d.asp||0)/100),0.92);
+    step("Share lost to competition",(1-(d.competition||0)/100),gm);
+    step("Data-centre capex cycle",(1+(d.capex||0)/100*0.65),gm);
+    const expMap={"-1":1.04,"0":1,"1":0.95,"2":0.86};
+    step("Export controls",expMap[String(d.exportCtl||0)]||1,gm);
+    const gmd=(d.grossMargin||0)/100*rev; add("Gross margin change",0,gmd);
+    const ox=-(d.opex||0)/100*(b.expense||36.6); add("Operating expenses",0,ox);
+    extra.scenarioRev=rev;
+  }else{
+    let rev=b.revenue; const gm=(b.grossMargin||40)/100;
+    const step=(label,factor,flow)=>{const nr=rev*factor;const dr=nr-rev;add(label,dr,dr*flow);rev=nr;};
+    step("Revenue growth",(1+(d.revGrowth||0)/100),gm);
+    step("Pricing / competition",(1+(d.pricing||0)/100),0.9);
+    step("Demand / volume",(1+(d.demand||0)/100),gm);
+    const gmd=(d.grossMargin||0)/100*rev; add("Gross margin change",0,gmd);
+    const ox=-(d.opex||0)/100*(b.expense||b.revenue*0.25); add("Operating expenses",0,ox);
+    const debt=b.revenue*0.35*(b.debtEquity||0.5);
+    const intc=-(d.fed||0)/100*debt*0.6; add("Interest cost (rates)",0,intc);
+    extra.scenarioRev=rev;
+  }
+  const pretaxDelta=parts.reduce((a,p)=>a+p.pre,0);
+  const basePretax=b.netCommon/(1-(b.tax||20)/100);
+  const taxRate=clamp((b.tax||20)+(d.tax||0),0,60)/100;
+  const scenarioPretax=basePretax+pretaxDelta;
+  const netCommon=scenarioPretax*(1-taxRate);
+  const buyback=d.buyback||0;
+  const sharesAdj=Math.max(0.05,b.shares-(buyback/Math.max(b.price,0.01))*0.5);
+  const eps=netCommon/sharesAdj;
+  const revenue=b.revenue+revDelta;
+  /* valuation */
+  const peVal=Math.max(0,eps)*val.pe;
+  const g=clamp(val.dcfGrowth,-5,40)/100, r=clamp(val.discount,3,25)/100, tg=0.025;
+  let dcf=0,cf=Math.max(netCommon,0);
+  for(let y=1;y<=5;y++){cf*=(1+g*Math.pow(0.85,y-1));dcf+=cf/Math.pow(1+r,y);}
+  const cf5=cf; dcf+=(cf5*(1+tg)/Math.max(r-tg,0.01))/Math.pow(1+r,5);
+  const dcfVal=dcf/sharesAdj;
+  const fair=(peVal+dcfVal)/2;
+  const buy=fair*(1-val.mos/100);
+  const graham=(eps>0&&b.bvps>0)?Math.sqrt(22.5*eps*b.bvps):null;
+  return {parts,revDelta,pretaxDelta,revenue,netCommon,eps,sharesAdj,taxRate,
+          peVal,dcfVal,fair,buy,graham,extra,
+          peLow:Math.max(0,eps)*val.pe*0.85,peHigh:Math.max(0,eps)*val.pe*1.15};
+}
+
+/* ============ rendering: drivers ============ */
+function driverValueText(def,v){
+  if(def.type==="seg"){const i=def.seg.indexOf(v);return def.segLabels?def.segLabels[i>=0?i:0]:String(v);}
+  const sign=v>0?"+":(v<0?"−":"");
+  const a=Math.abs(v);
+  if(def.unit==="%")return sign+a.toFixed(2).replace(/\.?0+$/,"")+"%";
+  if(def.unit==="pp")return sign+a.toFixed(1)+" pp";
+  if(def.unit==="bp")return sign+a.toFixed(0)+" bp";
+  if(def.unit==="$B")return sign+"$"+a.toFixed(0)+"B";
+  return sign+a;
+}
+function renderDrivers(){
+  const host=$("drivers");host.innerHTML="";
+  DRIVERS[template].forEach(def=>{
+    const wrap=document.createElement("div");
+    wrap.className="driver"+(def.hero?" hero":"");
+    const head=document.createElement("div");head.className="driver-head";
+    head.innerHTML="<span class='driver-name'>"+esc(def.label)+"</span>"+
+      "<span class='driver-val num' id='val-"+def.id+"'>"+esc(driverValueText(def,drivers[def.id]))+"</span>";
+    wrap.appendChild(head);
+    if(def.id==="fed"){
+      const anchor=document.createElement("p");anchor.className="driver-why";
+      anchor.id="fedAnchor";anchor.style.fontSize="15px";anchor.style.color="var(--ink)";
+      wrap.appendChild(anchor);
+    }
+    if(def.type==="seg"||def.seg){
+      const seg=document.createElement("div");seg.className="seg";seg.setAttribute("role","group");
+      seg.setAttribute("aria-label",def.label+" choices");
+      def.seg.forEach((sv,i)=>{
+        const btn=document.createElement("button");btn.type="button";
+        btn.textContent=def.segLabels?def.segLabels[i]:(def.segFmt?def.segFmt(sv):String(sv));
+        btn.setAttribute("aria-pressed",String(Math.abs(drivers[def.id]-sv)<1e-9));
+        btn.addEventListener("click",()=>setDriver(def.id,sv,true));
+        seg.appendChild(btn);
+      });
+      wrap.appendChild(seg);
+    }
+    if(def.type!=="seg"){
+      const r=document.createElement("input");r.type="range";
+      r.min=def.min;r.max=def.max;r.step=def.step;r.value=drivers[def.id];
+      r.id="range-"+def.id;r.setAttribute("aria-label",def.label);
+      r.addEventListener("input",()=>setDriver(def.id,parseFloat(r.value),false));
+      wrap.appendChild(r);
+      const ends=document.createElement("div");ends.className="range-ends num";
+      ends.innerHTML="<span>"+esc(driverValueText(def,def.min))+"</span><span>baseline 0</span><span>"+esc(driverValueText(def,def.max))+"</span>";
+      wrap.appendChild(ends);
+    }
+    const ex=(EXPLAIN[template]||{})[def.id];
+    if(ex){
+      const box=document.createElement("div");box.className="explain";
+      const upHead=ex.upLab||(ex.dir<0?"Drag right/up → earnings fall":"Drag right/up → earnings rise");
+      const downHead=ex.downLab||(ex.dir<0?"Drag left/down → earnings rise":"Drag left/down → earnings fall");
+      box.innerHTML=
+        "<p class='live num' id='live-"+def.id+"'></p>"+
+        "<div class='dirs'>"+
+        "<p><span class='lab "+(ex.dir<0?"down":"up")+"'>"+esc(upHead)+"</span> because "+esc(ex.up)+"</p>"+
+        "<p><span class='lab "+(ex.dir<0?"up":"down")+"'>"+esc(downHead)+"</span> because "+esc(ex.down)+"</p>"+
+        "</div>"+
+        "<p><span class='lab'>Real-world scene:</span> "+esc(ex.scene)+"</p>"+
+        "<p><span class='lab'>Watch out:</span> "+esc(ex.watch)+"</p>";
+      wrap.appendChild(box);
+    }
+    host.appendChild(wrap);
+  });
+  $("cascadeText").textContent=CASCADE_TEXT[template];
+  $("driversTitle").textContent=template==="bank"?"Move the bars — "+base.ticker+" the bank":
+    template==="chips"?"Move the bars — "+base.ticker+" the chip maker":"Move the bars — "+base.ticker;
+  $("driversSub").textContent="Every bar updates earnings, EPS and fair value instantly as you drag. "+
+    "Under each bar: why dragging right or left raises or lowers earnings, the real-world scene that would move it, "+
+    "the catch to watch for, and a live line showing that bar's own dollar and EPS effect at its current setting. "+
+    (template==="bank"?"Start with the Fed bar: +0.25% is one hike.":"");
+  const pr=$("presetRow");pr.innerHTML="";
+  PRESETS[template].forEach(p=>{
+    const btn=document.createElement("button");btn.type="button";btn.textContent=p.name;
+    btn.addEventListener("click",()=>applyPreset(p.v));
+    pr.appendChild(btn);
+  });
+  if(typeof renderCustomExamples==="function")renderCustomExamples();
+  const ps=$("parseSummary");if(ps)ps.innerHTML="";
+}
+function syncDriverUI(){
+  DRIVERS[template].forEach(def=>{
+    const v=$("val-"+def.id);if(v)v.textContent=driverValueText(def,drivers[def.id]);
+    const r=$("range-"+def.id);if(r&&parseFloat(r.value)!==drivers[def.id])r.value=drivers[def.id];
+  });
+  /* refresh segmented pressed states by re-rendering only seg buttons */
+  document.querySelectorAll("#drivers .driver").forEach((el,i)=>{
+    const def=DRIVERS[template][i];if(!def||!def.seg)return;
+    el.querySelectorAll(".seg button").forEach((btn,j)=>{
+      btn.setAttribute("aria-pressed",String(Math.abs(drivers[def.id]-def.seg[j])<1e-9));
+    });
+  });
+}
+function cascade(changedId){
+  if(!$("cascadeToggle").checked)return;
+  const d=drivers;
+  if(template==="bank"&&changedId==="fed"){
+    const f=d.fed;
+    d.longRate=clamp(Math.round(f*0.4*20)/20,-1.5,1.5);
+    d.unemp=clamp(Math.round(f*0.15*10)/10,-1,3);
+    d.equities=clamp(Math.round(-f*4),-40,30);
+    d.ib=clamp(Math.round(-f*6),-60,60);
+    d.trading=clamp(Math.round(Math.abs(f)*5-Math.max(0,f-0.75)*20),-40,40);
+    d.loanGrowth=clamp(Math.round(-f*1.5*2)/2,-5,12);
+    d.card=clamp(Math.round(-f*1.2*2)/2,-15,15);
+    d.depositPressure=clamp(Math.round(Math.max(f,0)*1.5),-25,25);
+  }
+  if(template==="bank"&&changedId==="recession"){
+    const rec=d.recession;
+    if(rec>0){d.loanGrowth=rec===1?-1:-3.5;} /* other recession effects are inside compute() */
+  }
+  if(template==="chips"&&changedId==="competition"){
+    d.asp=clamp(Math.round(-d.competition*0.5),-40,30);
+  }
+  if(template==="chips"&&changedId==="capex"){
+    d.demand=clamp(Math.round(d.capex*0.6),-50,60);
+  }
+  if(template==="general"&&changedId==="fed"){
+    d.demand=clamp(Math.round(-d.fed*4),-40,40);
+  }
+}
+function setDriver(id,value,fromSeg){
+  drivers[id]=value;
+  cascade(id);
+  syncDriverUI();
+  update();
+}
+function applyPreset(v){
+  drivers=defaultDrivers(template);
+  Object.assign(drivers,v);
+  if($("cascadeToggle").checked){
+    if(v.fed!==undefined)cascade("fed");
+    if(v.competition!==undefined)cascade("competition");
+    if(v.capex!==undefined)cascade("capex");
+    Object.assign(drivers,v); /* explicit preset values win over cascade */
+  }
+  renderDrivers();update();
+}
+
+/* ============ current fed funds rate (baseline anchor for the rate bar) ============ */
+let fedFunds={low:4.00,high:4.25,effective:null,asOf:"9 Dec 2026 FOMC decision",
+  source:"embedded snapshot — live fetch has not succeeded yet",live:false};
+function updateFedAnchor(){
+  const el=$("fedAnchor");if(!el)return;
+  const ch=drivers.fed||0;
+  const chTxt=(ch>0?"+":ch<0?"−":"±")+Math.abs(ch).toFixed(2)+"%";
+  let cur,scen;
+  if(fedFunds.low!=null&&fedFunds.high!=null){
+    cur="target range "+fedFunds.low.toFixed(2)+"–"+fedFunds.high.toFixed(2)+"%";
+    scen=(fedFunds.low+ch).toFixed(2)+"–"+(fedFunds.high+ch).toFixed(2)+"%";
+  }else{
+    cur="effective rate (EFFR) "+fedFunds.effective.toFixed(2)+"%";
+    scen=(fedFunds.effective+ch).toFixed(2)+"%";
+  }
+  el.innerHTML="<b>Current fed funds "+esc(cur)+"</b> <span class='sub'>("+esc(fedFunds.asOf)+"; "+esc(fedFunds.source)+")</span><br>"+
+    "This bar is the <b>change from today's rate</b> → your scenario: <b class='num'>"+esc(scen)+"</b> ("+esc(chTxt)+").";
+}
+async function fetchFedFunds(manual){
+  /* 1) FRED fredgraph CSV (no key): target range upper/lower */
+  try{
+    const csv=await fetchText("https://fred.stlouisfed.org/graph/fredgraph.csv?id=DFEDTARU,DFEDTARL",10000);
+    const lines=csv.trim().split(/\n/).filter(l=>/\d/.test(l));
+    for(let i=lines.length-1;i>=1;i--){
+      const c=lines[i].split(",");
+      const hi=parseFloat(c[1]),lo=parseFloat(c[2]);
+      if(isFinite(hi)&&isFinite(lo)){
+        fedFunds={low:lo,high:hi,effective:null,asOf:"as of "+c[0],
+          source:"live from FRED (DFEDTARU/DFEDTARL, no key)",live:true};
+        log("Fed funds target range live from FRED: "+lo+"–"+hi+"% ("+c[0]+").");
+        updateFedAnchor();return;
+      }
+    }
+    throw new Error("no target-range rows in FRED CSV");
+  }catch(e){log("FRED fed funds fetch failed ("+e.message+") — trying New York Fed EFFR.");}
+  /* 2) New York Fed EFFR API (no key): effective rate */
+  try{
+    const j=await fetchJSON("https://markets.newyorkfed.org/api/rates/unsecured/effr/last/1.json",10000);
+    const r=j&&j.refRates&&j.refRates[0];
+    if(r&&isFinite(parseFloat(r.percentRate))){
+      fedFunds={low:null,high:null,effective:parseFloat(r.percentRate),
+        asOf:"as of "+(r.effectiveDate||"latest"),source:"live from New York Fed EFFR API (no key)",live:true};
+      log("Fed funds effective rate live from NY Fed: "+r.percentRate+"% ("+r.effectiveDate+").");
+      updateFedAnchor();return;
+    }
+    throw new Error("no EFFR in response");
+  }catch(e){log("NY Fed EFFR fetch failed ("+e.message+").");}
+  if(manual)log("Live fed funds fetch failed — keeping the labelled embedded snapshot ("+
+    fedFunds.low.toFixed(2)+"–"+fedFunds.high.toFixed(2)+"%, "+fedFunds.asOf+").");
+  updateFedAnchor();
+}
+
+/* Live per-bar impact: this bar alone vs all-baseline, so the logic connects to the number. */
+function updateLiveExplains(){
+  const baseRes=compute(template,defaultDrivers(template),base,valuation);
+  DRIVERS[template].forEach(def=>{
+    const el=$("live-"+def.id);if(!el)return;
+    const v=drivers[def.id];
+    if(Math.abs(v-def.def)<1e-9){
+      el.textContent="At baseline ("+driverValueText(def,v)+"): $0 from this bar — move it and this line prices your move.";
+      el.className="live num";return;
+    }
+    const d2=defaultDrivers(template);d2[def.id]=v;
+    const r2=compute(template,d2,base,valuation);
+    const dNet=r2.netCommon-baseRes.netCommon, dEps=r2.eps-baseRes.eps;
+    const cents=Math.round(dEps*100);
+    const epsTxt=Math.abs(dEps)>=0.005
+      ?((cents>0?"+":"−")+Math.abs(cents)+"¢ EPS")
+      :((dEps>=0?"+":"−")+"$"+Math.abs(dEps).toFixed(2)+" EPS");
+    let txt="At "+driverValueText(def,v)+" now: this bar alone ≈ "+
+      (Math.abs(dNet)<0.005?"$0 net earnings":fmtSignedB(dNet)+" net earnings")+", "+epsTxt+
+      " (other bars add on top).";
+    if(template==="bank"&&def.id==="longRate"&&r2.extra.tbvps!==undefined)
+      txt+=" Tangible book/share → "+fmt$(r2.extra.tbvps)+" (bond-book effect).";
+    if(def.id==="fed"&&template!=="bank"){
+      const dFair=r2.fair-baseRes.fair;
+      txt+=" Fair value from earnings alone: "+(dFair>=0?"+":"−")+"$"+Math.abs(dFair).toFixed(2)+
+        " — the bigger rate effect is via the discount-rate bar in valuation.";
+    }
+    if(def.id==="buyback")txt+=" Total profit unchanged — fewer shares do the work.";
+    el.textContent=txt;
+    el.className="live num "+(dEps>0.004?"pos":dEps<-0.004?"neg":"");
+  });
+  updateFedAnchor();
+}
+
+/* ============ rendering: results ============ */
+function update(){
+  const r=compute(template,drivers,base,valuation);lastResult=r;
+  $("vEps").textContent=fmt$(r.eps);
+  const dEps=r.eps-base.eps;
+  const zeroEps=Math.abs(dEps)<0.005;
+  $("vEpsDelta").innerHTML=zeroEps?"$0.00 (0.0%) vs baseline "+fmt$(base.eps):
+    "<span class='"+(dEps>0?"pos":"neg")+"'>"+(dEps>0?"+":"−")+"$"+
+    Math.abs(dEps).toFixed(2)+" ("+fmtPct(base.eps?dEps/Math.abs(base.eps)*100:0)+") vs baseline "+fmt$(base.eps)+"</span>";
+  $("vNet").textContent=fmtB(r.netCommon);
+  const dNet=r.netCommon-base.netCommon;
+  $("vNetDelta").innerHTML="<span class='"+(dNet>=0?"pos":"neg")+"'>"+fmtSignedB(dNet)+" vs "+fmtB(base.netCommon)+"</span>";
+  $("vFair").textContent=fmt$(r.fair);
+  $("vFairDelta").innerHTML="price now "+fmt$(base.price)+" · <span class='"+(r.fair>=base.price?"pos":"neg")+"'>"+
+    fmtPct(base.price?(r.fair/base.price-1)*100:0)+" to fair value</span>";
+  $("vBuy").textContent=fmt$(r.buy);
+  $("vBuyDelta").innerHTML=base.price<=r.buy
+    ?"<span class='pos'>Price is at/below your buy price ✓</span>"
+    :"Price is <span class='neg'>"+fmtPct((base.price/r.buy-1)*100)+"</span> above your buy price — wait or demand more safety";
+  /* waterfall */
+  const wf=$("waterfall");wf.innerHTML="";
+  if(!r.parts.length){wf.innerHTML="<p class='sub'>All bars at baseline — drag one and its contribution appears here.</p>";}
+  const maxAbs=Math.max(0.5,...r.parts.map(p=>Math.abs(p.pre)));
+  r.parts.slice().sort((a,b)=>Math.abs(b.pre)-Math.abs(a.pre)).forEach(p=>{
+    const row=document.createElement("div");row.className="wf-row";
+    const pct=Math.abs(p.pre)/maxAbs*48;
+    const left=p.pre>=0?50:50-pct;
+    row.innerHTML="<span>"+esc(p.label)+"</span>"+
+      "<span class='wf-track'><span class='wf-zero' style='left:50%'></span>"+
+      "<span class='wf-bar "+(p.pre>=0?"pos":"neg")+"' style='left:"+left+"%;width:"+pct+"%'></span></span>"+
+      "<span class='wf-amt num "+(p.pre>=0?"pos":"neg")+"'>"+fmtSignedB(p.pre)+"</span>";
+    wf.appendChild(row);
+  });
+  /* income table */
+  const eff=base.revenue? (base.expense/base.revenue*100):0;
+  $("incomeTable").innerHTML=
+   "<tr><th>Next 12 months</th><th>Baseline</th><th>Scenario</th><th>Change</th></tr>"+
+   row("Revenue",fmtB(base.revenue),fmtB(r.revenue),r.revenue-base.revenue)+
+   row("Pre-tax profit (to common, implied)",fmtB(base.netCommon/(1-base.tax/100)),fmtB(r.netCommon/(1-r.taxRate)),r.pretaxDelta)+
+   row("Tax rate",base.tax.toFixed(1)+"%",(r.taxRate*100).toFixed(1)+"%",null)+
+   row("Net earnings to common",fmtB(base.netCommon),fmtB(r.netCommon),dNet)+
+   row("Diluted shares",base.shares.toFixed(2)+"B",r.sharesAdj.toFixed(2)+"B",null)+
+   "<tr class='total'><td>EPS</td><td class='num'>"+fmt$(base.eps)+"</td><td class='num'>"+fmt$(r.eps)+
+   "</td><td class='num "+(zeroEps?"":dEps>0?"pos":"neg")+"'>"+(zeroEps?"$0.00":(dEps>0?"+":"−")+"$"+Math.abs(dEps).toFixed(2))+"</td></tr>";
+  function row(l,a,b,delta){
+    return "<tr><td>"+l+"</td><td class='num'>"+a+"</td><td class='num'>"+b+"</td><td class='num "+
+      (delta==null?"":delta>=0?"pos":"neg")+"'>"+(delta==null?"—":fmtSignedB(delta))+"</td></tr>";
+  }
+  let extra="";
+  if(template==="bank"&&r.extra.tbvps!==undefined){
+    extra="Tangible book value/share: "+fmt$(base.tbvps)+" → <b>"+fmt$(r.extra.tbvps)+"</b> "+
+      "(AOCI effect "+fmtSignedB(r.extra.aoci)+" after tax, estimate). CET1 ≈ <b>"+r.extra.cet1.toFixed(2)+
+      "%</b> (minimum 10.5% from 1 Jan 2027). "+esc(r.extra.creditNote||"")+
+      " Price/tangible book at fair value: "+(r.extra.tbvps>0?(r.fair/r.extra.tbvps).toFixed(2)+"×":"—")+".";
+  }
+  if(template==="chips"){
+    extra="Scenario revenue "+fmtB(r.revenue)+" vs baseline run-rate "+fmtB(base.revenue)+
+      ". Remember the baseline annualises one very strong quarter — the bars are where you haircut it.";
+  }
+  $("extraLines").innerHTML=extra;
+  /* valuation table */
+  $("valuationTable").innerHTML=
+   "<tr><th>Lens</th><th>Value / share</th><th>vs price "+fmt$(base.price)+"</th></tr>"+
+   vrow("Scenario EPS × P/E "+valuation.pe.toFixed(1)+"× (range "+valuation.pe*0.85+"–"+(valuation.pe*1.15).toFixed(1)+"×)",
+        fmt$(r.peVal)+" ("+fmt$(r.peLow)+"–"+fmt$(r.peHigh)+")",r.peVal)+
+   vrow("Owner-earnings DCF (growth "+valuation.dcfGrowth+"% fading, discount "+valuation.discount+"%)",fmt$(r.dcfVal),r.dcfVal)+
+   vrow("Graham Number √(22.5·EPS·BVPS) — conservative check",r.graham?fmt$(r.graham):"n/a",r.graham)+
+   "<tr class='total'><td>Blended fair value</td><td class='num'>"+fmt$(r.fair)+"</td><td class='num "+
+     (r.fair>=base.price?"pos":"neg")+"'>"+fmtPct((r.fair/base.price-1)*100)+"</td></tr>"+
+   "<tr class='total'><td>Buy price (fair − "+valuation.mos+"% margin of safety)</td><td class='num pos'>"+fmt$(r.buy)+
+     "</td><td class='num "+(r.buy>=base.price?"pos":"neg")+"'>"+fmtPct((r.buy/base.price-1)*100)+"</td></tr>";
+  function vrow(l,v,val){return "<tr><td>"+l+"</td><td class='num'>"+v+"</td><td class='num "+
+    (val==null?"":val>=base.price?"pos":"neg")+"'>"+(val==null?"—":fmtPct((val/base.price-1)*100))+"</td></tr>";}
+  renderProbTable();renderScenarioTable();renderPillars();updateLiveExplains();
+}
+
+/* valuation sliders */
+function renderValuationDrivers(){
+  const defs=[
+   {id:"pe",label:"P/E multiple you will pay",min:4,max:45,step:.5,unit:"×",
+    why:"Drag right → fair value rises (you'll pay more per $1 of EPS); drag left → fair value falls. BAC has traded ~10–13×; NVDA's multiple is the whole argument. Graham wanted low multiples; Buffett will pay up for a moat — but not any price. Scene: euphoric markets stretch multiples, fear compresses them."},
+   {id:"dcfGrowth",label:"Owner-earnings growth (5 yrs, fading)",min:-5,max:35,step:1,unit:"%",
+    why:"Drag right → fair value rises (future cash earnings grow faster); drag left → fair value falls. Scene: a long runway (AI build-out, share gains) vs a maturing business. Watch out: heroic growth assumptions are where valuations go to die."},
+   {id:"discount",label:"Discount rate (your required return)",min:5,max:18,step:.5,unit:"%",
+    why:"Drag right → fair value falls (future money is worth less today); drag left → fair value rises. Higher Fed rates push this up — try +1pp and watch. Scene: Fed hikes lift everyone's required return; cuts lower it."},
+   {id:"mos",label:"Margin of safety",min:0,max:60,step:1,unit:"%",
+    why:"Drag right → your buy price falls (more cushion if you're wrong); drag left → buy price rises toward fair value. Graham's core idea: 25–30% is a common starting point; demand more for shakier businesses."}];
+  const host=$("valuationDrivers");host.innerHTML="";
+  defs.forEach(def=>{
+    const wrap=document.createElement("div");wrap.className="driver";
+    wrap.innerHTML="<div class='driver-head'><span class='driver-name' style='font-size:15px'>"+def.label+
+      "</span><span class='driver-val num' style='font-size:20px' id='vval-"+def.id+"'>"+
+      valuation[def.id]+def.unit+"</span></div><p class='driver-why'>"+def.why+"</p>";
+    const r=document.createElement("input");r.type="range";r.min=def.min;r.max=def.max;r.step=def.step;
+    r.value=valuation[def.id];r.setAttribute("aria-label",def.label);
+    r.addEventListener("input",()=>{valuation[def.id]=parseFloat(r.value);
+      $("vval-"+def.id).textContent=valuation[def.id]+def.unit;update();});
+    wrap.appendChild(r);host.appendChild(wrap);
+  });
+}
+
+/* ============ pillars ============ */
+function pillarScores(){
+  const b=base;
+  const band=(v,pts)=>{let s=0;pts.forEach(p=>{if(v>=p)s++;});return clamp(s,0,5);};
+  const moat=template==="chips"?band(b.grossMargin,[30,45,55,65,72]):
+             template==="bank"?4:band(b.grossMargin,[20,30,40,50,60]);
+  const pricing=band(b.grossMargin,template==="bank"?[35,45,52,58,65]:[20,35,45,55,65]);
+  const returns=band(Math.min(b.roic,b.roe),[5,9,13,20,35]);
+  const strength=template==="bank"?4:band(2.5-(b.debtEquity||1),[0.2,0.8,1.3,1.8,2.2]);
+  const earnQ=band(b.opMargin,[5,12,20,30,45]);
+  const runway=band(b.growth,[0,4,9,18,35]);
+  const alloc=band(b.roe,[5,9,13,20,35]);
+  const peNow=b.eps>0?b.price/b.eps:99;
+  const valScore=peNow<10?5:peNow<14?4:peNow<20?3:peNow<30?2:peNow<45?1:0;
+  const est=base.estimated?" (estimate)":"";
+  return [
+   {n:"1. Moat — can rivals take this business?",s:moat,
+    w:template==="bank"?"#1 US consumer deposits, $2.04T deposit base, 38.9M checking accounts — scale and switching costs are the moat.":
+      template==="chips"?"CUDA software ecosystem + systems (chips, networking, software) — customers buy the platform, not just silicon. Gross margin "+b.grossMargin.toFixed(0)+"% is the receipt.":
+      "Gross margin "+b.grossMargin.toFixed(0)+"%"+est+" — sustainably high margins usually mean something rivals can't copy."},
+   {n:"2. Pricing power",s:pricing,
+    w:"Buffett's test: can it raise prices without losing customers? Margin structure says "+(pricing>=4?"yes, so far":pricing>=2?"partly":"not obviously")+". The pricing/competition bar tests what happens if that changes."},
+   {n:"3. Returns on capital (ROE/ROIC)",s:returns,
+    w:"ROE ≈"+b.roe.toFixed(0)+"%, ROIC ≈"+b.roic.toFixed(0)+"%"+est+". Buffett: a great business earns high returns on the capital it keeps, year after year."},
+   {n:"4. Financial strength (Graham)",s:strength,
+    w:template==="bank"?"CET1 10.9%, $914B liquidity sources — strong, but thin-ish headroom over the 10.5% minimum from Jan 2027, which caps buybacks.":
+      "Debt/equity ≈"+(b.debtEquity||0).toFixed(2)+est+". Graham wanted a balance sheet that survives a bad year without asking anyone's permission."},
+   {n:"5. Earnings quality & stability",s:earnQ,
+    w:"Operating margin ≈"+b.opMargin.toFixed(0)+"%"+est+". "+(template==="chips"?"Superb but cyclical — customer concentration (top customers >10% each) is the fragility.":
+      template==="bank"?"Diversified across consumer, wealth, banking and markets — no single line can sink the year. One-off regulatory charges are the noise.":"Check the filings for one-offs, stock comp and cash conversion before trusting EPS.")},
+   {n:"6. Growth runway",s:runway,
+    w:"Recent growth ≈"+b.growth.toFixed(0)+"%"+est+". "+(template==="chips"?"AI capex runway is real but priced for perfection at the peak — growth from a huge base gets harder.":
+      template==="bank"?"Loan/deposit growth mid-single digits, NII guided +8% — a compounder's pace, not a rocket.":"Compare with the industry and with what the price already assumes.")},
+   {n:"7. Capital allocation",s:alloc,
+    w:template==="bank"?"$8.3B returned in Q3 ($6.0B buybacks + dividends, $0.32/qtr). Judge buybacks against tangible book $29.14.":
+      template==="chips"?"Buybacks plus heavy R&D. At a high P/E, buybacks retire few shares — reinvestment quality matters more.":
+      "Buybacks, dividends ("+b.divYield.toFixed(1)+"% yield) and reinvestment vs the returns they earn."},
+   {n:"8. Valuation & margin of safety (Graham)",s:valScore,
+    w:"Price "+fmt$(b.price)+" is "+(b.eps>0?(b.price/b.eps).toFixed(1)+"× baseline EPS":"—")+
+      ". This pillar moves with price — the same great business is a bad buy at the wrong price."}];
+}
+function renderPillars(){
+  const ps=pillarScores();const total=ps.reduce((a,p)=>a+p.s,0);
+  $("pillarTotal").textContent=total+" / 40";
+  $("pillarVerdict").textContent=total>=30?"— wide-moat quality; the question is only price.":
+    total>=22?"— solid franchise; demand a fair price and a margin of safety.":
+    total>=14?"— ordinary business; Graham would want it cheap.":
+    "— weak on quality; only a very low price could compensate.";
+  $("pillars").innerHTML=ps.map(p=>
+    "<div class='pillar'><b>"+esc(p.n)+"</b><span class='score num'>"+p.s+"/5</span>"+
+    "<span class='meter' style='grid-column:1/-1;width:100%'><i style='width:"+(p.s*20)+"%'></i></span>"+
+    "<span class='why'>"+esc(p.w)+"</span></div>").join("");
+}
+
+/* ============ bear/base/bull ============ */
+function renderProbSliders(){
+  const host=$("probSliders");host.innerHTML="";
+  ["bear","base","bull"].forEach(k=>{
+    const wrap=document.createElement("div");wrap.className="driver";
+    wrap.innerHTML="<div class='driver-head'><span class='driver-name' style='font-size:15px'>"+
+      esc(BBB[template][k].name)+"</span><span class='driver-val num' style='font-size:20px' id='prob-"+k+"'>"+
+      probs[k]+"%</span></div>";
+    const r=document.createElement("input");r.type="range";r.min=0;r.max=100;r.step=5;r.value=probs[k];
+    r.setAttribute("aria-label",BBB[template][k].name+" probability");
+    r.addEventListener("input",()=>{probs[k]=parseFloat(r.value);$("prob-"+k).textContent=probs[k]+"%";renderProbTable();});
+    wrap.appendChild(r);host.appendChild(wrap);
+  });
+}
+function renderProbTable(){
+  const tot=Math.max(1,probs.bear+probs.base+probs.bull);
+  let ev=0,evBuy=0,rows="";
+  ["bear","base","bull"].forEach(k=>{
+    const d=Object.assign(defaultDrivers(template),BBB[template][k].v);
+    const r=compute(template,d,base,valuation);
+    const w=probs[k]/tot;ev+=w*r.fair;evBuy+=w*r.buy;
+    rows+="<tr><td>"+esc(BBB[template][k].name)+"</td><td class='num'>"+(w*100).toFixed(0)+"%</td>"+
+      "<td class='num'>"+fmt$(r.eps)+"</td><td class='num'>"+fmtB(r.netCommon)+"</td>"+
+      "<td class='num'>"+fmt$(r.fair)+"</td><td class='num pos'>"+fmt$(r.buy)+"</td></tr>";
+  });
+  $("probTable").innerHTML="<tr><th>Case</th><th>Weight</th><th>EPS</th><th>Net earnings</th><th>Fair value</th><th>Buy price</th></tr>"+rows;
+  $("expectedValue").textContent=fmt$(ev);
+  $("expectedBuy").textContent=fmt$(evBuy);
+}
+
+/* ============ saved scenarios ============ */
+function renderScenarioTable(){
+  const t=$("scenarioTable");
+  if(!savedScenarios.length){
+    t.innerHTML="<tr><td class='sub'>No saved scenarios yet — set the bars, name it, save it, then change the bars and save another to compare side by side.</td></tr>";
+    return;
+  }
+  let html="<tr><th>Scenario</th><th>EPS</th><th>Net earnings</th><th>Fair value</th><th>Buy price</th><th></th></tr>";
+  savedScenarios.forEach((sc,i)=>{
+    const r=compute(sc.template,sc.drivers,sc.base,sc.valuation);
+    html+="<tr><td><b>"+esc(sc.name)+"</b><br><span class='small'>"+esc(sc.base.ticker)+" · "+esc(sc.template)+"</span>"+
+      (sc.text?"<br><span class='small'>“"+esc(sc.text)+"”</span>":"")+"</td>"+
+      "<td class='num'>"+fmt$(r.eps)+"</td><td class='num'>"+fmtB(r.netCommon)+"</td>"+
+      "<td class='num'>"+fmt$(r.fair)+"</td><td class='num pos'>"+fmt$(r.buy)+"</td>"+
+      "<td style='white-space:nowrap'><button class='btn' data-load='"+i+"'>Load</button> "+
+      "<button class='btn' data-del='"+i+"' aria-label='Delete scenario'>✕</button></td></tr>";
+  });
+  t.innerHTML=html;
+  t.querySelectorAll("[data-load]").forEach(btn=>btn.addEventListener("click",()=>{
+    const sc=savedScenarios[+btn.dataset.load];
+    base=Object.assign({},sc.base);template=sc.template;drivers=Object.assign({},sc.drivers);
+    valuation=Object.assign({},sc.valuation);
+    syncTemplateSeg();renderDrivers();renderValuationDrivers();renderProbSliders();renderBaseline();update();
+    window.scrollTo({top:0,behavior:"smooth"});
+  }));
+  t.querySelectorAll("[data-del]").forEach(btn=>btn.addEventListener("click",()=>{
+    savedScenarios.splice(+btn.dataset.del,1);renderScenarioTable();
+  }));
+}
+
+/* ============ baseline editor ============ */
+const BASE_FIELDS=[
+ ["price","Share price ($)"],["shares","Diluted shares (billions)"],["revenue","Revenue, annual ($B)"],
+ ["netCommon","Net earnings to common, annual ($B)"],["eps","Baseline EPS ($)"],
+ ["bvps","Book value / share ($)"],["tbvps","Tangible book / share ($)"],
+ ["grossMargin","Gross margin (%)"],["opMargin","Operating margin (%)"],
+ ["roe","ROE (%)"],["roic","ROIC (%)"],["growth","Recent growth (%)"],
+ ["expense","Operating expenses, annual ($B)"],["tax","Tax rate (%)"],["divYield","Dividend yield (%)"]];
+function renderBaseline(){
+  const host=$("baselineFields");host.innerHTML="";
+  BASE_FIELDS.forEach(([k,label])=>{
+    const f=document.createElement("div");f.className="field";
+    f.innerHTML="<label>"+label+"</label>";
+    const inp=document.createElement("input");inp.type="number";inp.step="any";
+    inp.value=base[k]!==undefined?base[k]:"";inp.setAttribute("aria-label",label);
+    inp.addEventListener("input",()=>{const v=parseFloat(inp.value);if(isFinite(v)){base[k]=v;update();renderBaselineKpis();}});
+    f.appendChild(inp);host.appendChild(f);
+  });
+  renderBaselineKpis();
+  $("companyLine").textContent=base.ticker+" — "+base.name+" · price "+fmt$(base.price);
+  $("baselineNote").textContent=(base.note?base.note+" ":"")+base.source;
+}
+function renderBaselineKpis(){
+  const pe=base.eps>0?base.price/base.eps:0;
+  $("baselineKpis").innerHTML=
+   kpi("P/E (baseline EPS)",pe?pe.toFixed(1)+"×":"—")+
+   kpi("Price / book",base.bvps?(base.price/base.bvps).toFixed(2)+"×":"—")+
+   kpi("Price / tangible book",base.tbvps?(base.price/base.tbvps).toFixed(2)+"×":"—")+
+   kpi("Net margin",base.revenue?(base.netCommon/base.revenue*100).toFixed(1)+"%":"—");
+  function kpi(l,v){return "<div class='kpi'><div class='vlab'>"+l+"</div><div class='v num'>"+v+"</div></div>";}
+}
+
+/* ============ data layer ============ */
+function log(msg){
+  const el=$("dataLog");const time=new Date().toLocaleTimeString();
+  el.textContent=(el.dataset.started?"":"")+("["+time+"] "+msg+"\n")+(el.dataset.started?el.textContent:"");
+  el.dataset.started="1";
+}
+function setStatus(text,kind){
+  $("statusText").textContent=text;
+  $("statusDot").className="dot"+(kind==="live"?" live":kind==="err"?" err":"");
+}
+function proxied(url){
+  const p=$("proxyPrefix").value.trim();
+  return p?p+encodeURIComponent(url):url;
+}
+async function fetchJSON(url,timeoutMs){
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),timeoutMs||12000);
+  try{
+    const res=await fetch(proxied(url),{signal:ctl.signal,headers:{Accept:"application/json"}});
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    return await res.json();
+  }finally{clearTimeout(t);}
+}
+async function fetchText(url,timeoutMs){
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),timeoutMs||10000);
+  try{
+    const res=await fetch(proxied(url),{signal:ctl.signal});
+    if(!res.ok)throw new Error("HTTP "+res.status);
+    return await res.text();
+  }finally{clearTimeout(t);}
+}
+async function fetchQuote(ticker){
+  const fmp=$("keyFmp").value.trim(),av=$("keyAv").value.trim();
+  if(fmp){
+    try{
+      const j=await fetchJSON("https://financialmodelingprep.com/stable/quote?symbol="+
+        encodeURIComponent(ticker)+"&apikey="+encodeURIComponent(fmp));
+      const q=Array.isArray(j)?j[0]:j;
+      if(q&&q.price){log("FMP quote "+ticker+": $"+q.price);return{price:q.price,src:"Financial Modeling Prep (your key)"};}
+      throw new Error("no price in response");
+    }catch(e){log("FMP quote failed ("+e.message+") — trying Stooq.");}
+  }
+  if(av){
+    try{
+      const j=await fetchJSON("https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol="+
+        encodeURIComponent(ticker)+"&apikey="+encodeURIComponent(av));
+      const p=parseFloat(j["Global Quote"]&&j["Global Quote"]["05. price"]);
+      if(p){log("Alpha Vantage quote "+ticker+": $"+p);return{price:p,src:"Alpha Vantage (your key)"};}
+      throw new Error("no price (rate limit?)");
+    }catch(e){log("Alpha Vantage failed ("+e.message+") — trying Stooq.");}
+  }
+  const csv=await fetchText("https://stooq.com/q/l/?s="+encodeURIComponent(ticker.toLowerCase())+
+    ".us&f=sd2t2ohlcv&h&e=csv");
+  const lines=csv.trim().split(/\n/);
+  if(lines.length<2)throw new Error("Stooq returned no rows");
+  const cols=lines[1].split(",");
+  const close=parseFloat(cols[6]);
+  if(!isFinite(close))throw new Error("Stooq has no quote for "+ticker);
+  log("Stooq quote "+ticker+": $"+close+" ("+cols[1]+" "+cols[2]+")");
+  return{price:close,src:"Stooq, "+cols[1]};
+}
+function pickTTM(units){
+  /* units: array of {start,end,val,form,filed} — sum latest 4 quarters, else latest FY */
+  if(!units||!units.length)return null;
+  const q=units.filter(u=>u.start&&u.end&&
+    (new Date(u.end)-new Date(u.start))/864e5>70&&(new Date(u.end)-new Date(u.start))/864e5<115)
+    .sort((a,b)=>new Date(b.end)-new Date(a.end));
+  const seen={},qs=[];
+  for(const u of q){if(!seen[u.end]){seen[u.end]=1;qs.push(u);}if(qs.length===4)break;}
+  if(qs.length===4)return{val:qs.reduce((a,u)=>a+u.val,0),end:qs[0].end,basis:"TTM (last 4 filed quarters)"};
+  const fy=units.filter(u=>u.form==="10-K").sort((a,b)=>new Date(b.end)-new Date(a.end))[0];
+  if(fy)return{val:fy.val,end:fy.end,basis:"latest fiscal year (10-K)"};
+  const latest=units.slice().sort((a,b)=>new Date(b.end)-new Date(a.end))[0];
+  return latest?{val:latest.val,end:latest.end,basis:"latest filed period"}:null;
+}
+function pickLatest(units){
+  if(!units||!units.length)return null;
+  return units.slice().sort((a,b)=>new Date(b.end)-new Date(a.end))[0];
+}
+async function fetchFilings(ticker){
+  let cik=CIK[ticker];
+  if(!cik){
+    log("Looking up CIK for "+ticker+" in SEC company_tickers.json…");
+    const map=await fetchJSON("https://www.sec.gov/files/company_tickers.json",15000);
+    const hit=Object.values(map).find(x=>x.ticker===ticker);
+    if(!hit)throw new Error("ticker not found in SEC list");
+    cik=hit.cik_str;log("CIK "+cik+" ("+hit.title+")");
+  }
+  const cikPad=String(cik).padStart(10,"0");
+  let sic=null,name=null,latestFiling="";
+  try{
+    const sub=await fetchJSON("https://data.sec.gov/submissions/CIK"+cikPad+".json",15000);
+    sic=sub.sic;name=sub.name;
+    const recent=sub.filings&&sub.filings.recent;
+    if(recent){for(let i=0;i<recent.form.length;i++){
+      if(["10-K","10-Q"].includes(recent.form[i])){
+        latestFiling=recent.form[i]+" filed "+recent.filingDate[i]+" (period ended "+recent.reportDate[i]+")";break;}}}
+    log("SEC submissions: "+name+", SIC "+sic+" ("+(sub.sicDescription||"")+"), latest "+latestFiling);
+  }catch(e){log("SEC submissions fetch failed ("+e.message+").");}
+  log("Fetching SEC company facts (XBRL)…");
+  const facts=await fetchJSON("https://data.sec.gov/api/xbrl/companyfacts/CIK"+cikPad+".json",20000);
+  const gaap=facts.facts&&facts.facts["us-gaap"];
+  if(!gaap)throw new Error("no us-gaap facts");
+  const get=(names,unit)=>{for(const n of names){const f=gaap[n];if(f&&f.units&&(f.units[unit]||f.units.USD))
+    return f.units[unit]||f.units.USD;}return null;};
+  const rev=pickTTM(get(["RevenueFromContractWithCustomerExcludingAssessedTax","Revenues","SalesRevenueNet"],"USD"));
+  const net=pickTTM(get(["NetIncomeLoss","ProfitLoss"],"USD"));
+  const epsF=get(["EarningsPerShareDiluted"],"USD/shares");
+  const eps=pickTTM(epsF);
+  const gp=pickTTM(get(["GrossProfit"],"USD"));
+  const oi=pickTTM(get(["OperatingIncomeLoss"],"USD"));
+  const equity=pickLatest(get(["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest","StockholdersEquity"],"USD"));
+  const liab=pickLatest(get(["Liabilities"],"USD"));
+  const sharesF=facts.facts&&facts.facts.dei&&facts.facts.dei.EntityCommonStockSharesOutstanding;
+  const shares=sharesF?pickLatest(sharesF.units.shares):null;
+  if(!rev||!net)throw new Error("revenue/net income not found in XBRL facts");
+  const sharesB=shares?shares.val/1e9:(eps&&net?Math.abs(net.val/1e9/eps.val):1);
+  const epsVal=eps?eps.val:(sharesB?net.val/1e9/sharesB:0);
+  const tmpl=(sic&&String(sic).startsWith("6"))?"bank":
+    (["3674","3672","3571","3572","7372"].includes(String(sic))||ticker==="NVDA"||ticker==="AMD")?"chips":"general";
+  const b={ticker,name:name||facts.entityName||ticker,template:tmpl,
+    price:base.ticker===ticker?base.price:0,shares:sharesB,
+    revenue:rev.val/1e9,netCommon:net.val/1e9,eps:epsVal,
+    bvps:equity&&sharesB?equity.val/1e9/sharesB:0,tbvps:equity&&sharesB?equity.val/1e9/sharesB:0,
+    roe:equity?net.val/equity.val*100:10,roic:equity?net.val/equity.val*100*0.8:8,
+    grossMargin:gp&&rev?gp.val/rev.val*100:40,opMargin:oi&&rev?oi.val/rev.val*100:15,
+    debtEquity:liab&&equity?liab.val/equity.val:0.8,divYield:0,growth:5,
+    pe:tmpl==="bank"?11:tmpl==="chips"?16:18,dcfGrowth:tmpl==="chips"?14:5,
+    discount:10,tax:21,expense:oi?Math.max((rev.val-oi.val)/1e9*0.4,rev.val/1e9*0.15):rev.val/1e9*0.25,
+    estimated:true,
+    source:"Live from SEC EDGAR company facts, fetched "+new Date().toLocaleString()+". Revenue/net/EPS: "+
+      rev.basis+", period ended "+rev.end+". "+latestFiling+".",
+    note:"Filed financials loaded. Driver coefficients "+(tmpl==="general"?"use the general template.":
+      "scale from the "+(tmpl==="bank"?"BAC":"NVDA")+" worked example by revenue — an estimate.")};
+  log("SEC facts loaded: revenue $"+b.revenue.toFixed(1)+"B, net $"+b.netCommon.toFixed(1)+
+      "B, EPS $"+b.eps.toFixed(2)+" ("+rev.basis+", ended "+rev.end+"). Template: "+tmpl);
+  return b;
+}
+async function loadTicker(ticker,opts){
+  ticker=(ticker||"").trim().toUpperCase().replace(/\s+/g,"");
+  if(!ticker)return;
+  $("tickerInput").value=ticker;
+  setStatus("Loading "+ticker+"…","");
+  log("— Loading "+ticker+" —");
+  let loaded=null,live=false;
+  if(EMBEDDED[ticker]&&!(opts&&opts.forceLive)){
+    loaded=Object.assign({},EMBEDDED[ticker]);
+    log("Using embedded filing baseline for "+ticker+" (worked example). Press 'Fetch filings' to refresh from EDGAR.");
+  }
+  /* quote (always try — cheap and usually CORS-friendly) */
+  let quote=null;
+  try{quote=await fetchQuote(ticker);}
+  catch(e){log("Quote fetch failed ("+e.message+"). Keeping "+(loaded?"snapshot":"previous")+" price.");}
+  if(!loaded){
+    try{loaded=await fetchFilings(ticker);live=true;}
+    catch(e){
+      log("SEC filings fetch failed ("+e.message+"). SEC's XBRL endpoints often block browser CORS; "+
+          "add a CORS proxy prefix below, or use an embedded ticker (BAC/NVDA).");
+      if(EMBEDDED[ticker]){loaded=Object.assign({},EMBEDDED[ticker]);}
+      else{
+        loaded={ticker,name:ticker+" (no filed data loaded — edit baseline below)",template:"general",
+          price:quote?quote.price:100,shares:1,revenue:10,netCommon:1,eps:1,bvps:10,tbvps:10,roe:12,roic:10,
+          grossMargin:40,opMargin:15,debtEquity:0.8,divYield:1,growth:5,pe:18,dcfGrowth:6,discount:10,
+          tax:21,expense:2.5,estimated:true,
+          source:"No live filing data could be fetched for "+ticker+" — placeholder baseline, edit the numbers below. Not live.",
+          note:"Placeholder — replace with real filed numbers in the baseline editor."};
+      }
+    }
+  }
+  if(quote){loaded.price=quote.price;
+    loaded.source+=" Price updated live from "+quote.src+" ($"+quote.price+").";}
+  base=loaded;template=base.template||"general";
+  drivers=defaultDrivers(template);
+  undoDrivers=null;$("undoCustomBtn").disabled=true;
+  valuation={pe:base.pe||15,dcfGrowth:base.dcfGrowth||5,discount:base.discount||10,mos:28};
+  syncTemplateSeg();renderDrivers();renderValuationDrivers();renderProbSliders();renderBaseline();update();
+  setStatus(live?"Live SEC filings · "+ticker:(quote?"Live quote · embedded filings":"Embedded baseline · "+ticker),
+            live||quote?"live":"");
+}
+function syncTemplateSeg(){
+  document.querySelectorAll("#templateSeg button").forEach(btn=>{
+    btn.setAttribute("aria-pressed",String(btn.dataset.template===template));
+  });
+}
+
+/* ============ custom scenario: type or speak, parsed locally ============ */
+let undoDrivers=null,lastParse=null;
+const WORDNUM={one:1,two:2,three:3,four:4,five:5,six:6,twice:2,thrice:3};
+function parseScenario(raw){
+  const t=" "+String(raw).toLowerCase().replace(/(\d),(\d)/g,"$1$2")+" ";
+  const settings={},notes=[],defs={};
+  DRIVERS[template].forEach(d=>defs[d.id]=d);
+  function set(id,val,why){
+    if(!defs[id]||val==null||!isFinite(val))return;
+    const def=defs[id];
+    if(def.type!=="seg"){val=clamp(val,def.min,def.max);
+      val=Math.round(Math.round(val/def.step)*def.step*1000)/1000;}
+    settings[id]=val;
+    const ex=notes.find(n=>n.id===id);
+    if(ex)ex.why=why;else notes.push({id,why});
+  }
+  const has=re=>re.test(t);
+  /* Clause containing the match (split on commas/semicolons/and/but/then),
+     so a size or direction in a neighbouring clause can't bleed across. */
+  function clauseOf(re,m){
+    m=m||t.match(re);if(!m)return null;
+    let s=Math.max(t.lastIndexOf(",",m.index),t.lastIndexOf(";",m.index));
+    [" and "," but "," then "].forEach(sep=>{
+      const i=t.lastIndexOf(sep,m.index);if(i>s)s=i+sep.length-1;});
+    let e=t.length;
+    [",",";"," and "," but "," then "].forEach(sep=>{
+      const i=t.indexOf(sep,m.index+m[0].length);if(i>=0&&i<e)e=i;});
+    s=Math.max(0,s+1);
+    return{text:t.slice(s,e),kwAt:m.index-s,kwLen:m[0].length};
+  }
+  function amountNear(re){
+    const gre=new RegExp(re.source,"g");let km;
+    while(km=gre.exec(t)){
+      const c=clauseOf(re,km);if(!c)continue;
+      const found=[];let m;
+      const pats=[[ /(\d+(?:\.\d+)?)\s*(?:bp|basis points)/g,"bp"],
+                  [/\$\s*(\d+(?:\.\d+)?)\s*(?:b|bn|billion)/g,"$B"],
+                  [/(\d+(?:\.\d+)?)\s*(?:%|percent|pp|percentage points|points?)/g,"%"]];
+      pats.forEach(([p,unit])=>{while(m=p.exec(c.text))
+        found.push({val:parseFloat(m[1]),unit,dist:Math.abs(m.index-(c.kwAt+c.kwLen))});});
+      if(found.length){found.sort((a,b)=>a.dist-b.dist);return found[0];}
+      if(km[0].length===0)gre.lastIndex++;
+    }
+    return null;
+  }
+  function dirNear(re){
+    const gre=new RegExp(re.source,"g");let km;
+    while(km=gre.exec(t)){
+      const c=clauseOf(re,km);if(!c)continue;const w=c.text;
+      const up=/(rise|rises|rising|increase|increases|grow|growth|higher|boom|surge|strong|expand|rally|jump|climb|gain|improve|widen|steepen|tighten|hike|raise|up\b)/.test(w);
+      const down=/(fall|falls|falling|drop|decline|decrease|lower|weak|shrink|cut|pause|digestion|slow|crash|collapse|squeeze|compress|flatten|loosen|ease|reduce|halt|stop|freeze|flee|down\b)/.test(w);
+      const d=up&&!down?1:down&&!up?-1:0;
+      if(d)return d;
+      if(km[0].length===0)gre.lastIndex++;
+    }
+    return 0;
+  }
+  function signed(id,re,defMag,whyUp,whyDown){
+    if(!defs[id]||!has(re))return false;
+    const amt=amountNear(re),dir=dirNear(re);
+    if(!amt&&!dir)return false;
+    let mag=amt?amt.val:defMag;
+    if(amt&&amt.unit==="bp"&&defs[id].unit==="%")mag=amt.val/100;
+    if(amt&&amt.unit==="%"&&defs[id].unit==="bp")mag=amt.val*100;
+    const val=(dir<0?-1:1)*mag;
+    set(id,val,(val>=0?whyUp:whyDown)+(amt?" (you said "+amt.val+(amt.unit==="%"?"%":amt.unit)+")":" (no size given — assumed "+defMag+", tweak it below)"));
+    return true;
+  }
+  /* --- Fed rate --- */
+  let fedDone=false,m;
+  if(m=t.match(/(?:fed(?:eral)?(?: funds)?(?: rate)?|interest rates?|rates?)\s+(?:go(?:es)?\s+|move[sd]?\s+|rise[sd]?\s+|fall[sd]?\s+|cut\s+|hike[sd]?\s+)?to\s+(\d+(?:\.\d+)?)\s*%/)){
+    const cur=fedFunds.low!=null?(fedFunds.low+fedFunds.high)/2:fedFunds.effective;
+    set("fed",parseFloat(m[1])-cur,"You named a destination rate of "+m[1]+"%; measured from the current fed funds rate shown by the rate bar.");
+    fedDone=true;
+  }
+  if(!fedDone&&(m=t.match(/(one|two|three|four|five|six|\d+)\s+(?:more\s+)?(rate\s+)?(cuts?|hikes?)\b/))&&
+     !/tax\s*$/.test(t.slice(Math.max(0,m.index-6),m.index))){
+    const n=WORDNUM[m[1]]||parseFloat(m[1]),sign=/cut/.test(m[3])?-1:1;
+    set("fed",sign*0.25*n,n+" "+(sign<0?"cuts":"hikes")+" × 0.25% each (the usual Fed step).");
+    fedDone=true;
+  }
+  if(!fedDone&&(m=t.match(/\b(cuts?|hikes?|raises?|lowers?)\s+(twice|thrice)\b/))){
+    const n=WORDNUM[m[2]],sign=/(cut|lower)/.test(m[1])?-1:1;
+    set("fed",sign*0.25*n,n+" moves × 0.25% each (the usual Fed step).");fedDone=true;
+  }
+  if(!fedDone&&(m=t.match(/(\d+(?:\.\d+)?)\s*(bp|basis points|%|percent|points?)\s+(hike|cut|increase|decrease)\b/))){
+    const amt=m[2]==="bp"||/basis/.test(m[2])?parseFloat(m[1])/100:parseFloat(m[1]);
+    const sign=/(cut|decrease)/.test(m[3])?-1:1;
+    set("fed",sign*amt,"You sized the rate move yourself.");fedDone=true;
+  }
+  if(!fedDone&&(m=t.match(/(?:fed|rates?|interest rates?)[^.]{0,35}?\b(hike|raise|increase|cut|lower|decrease|ease)[sd]?\b[^.]{0,25}?(\d+(?:\.\d+)?)\s*(bp|basis points|%|percent|points?)/))){
+    const amt=m[3]==="bp"||/basis/.test(m[3])?parseFloat(m[2])/100:parseFloat(m[2]);
+    const sign=/(cut|lower|decrease|ease)/.test(m[1])?-1:1;
+    set("fed",sign*amt,"You sized the rate move yourself.");fedDone=true;
+  }
+  if(!fedDone&&(m=t.match(/\b(hike|raise|cut|lower)[sd]?\b[^.]{0,20}?\b(half|quarter)\s+(?:a\s+)?(?:point|percent)/))){
+    const sign=/(cut|lower)/.test(m[1])?-1:1;
+    set("fed",sign*(m[2]==="half"?0.5:0.25),"A "+m[2]+"-point move.");fedDone=true;
+  }
+  if(!fedDone&&has(/\bfed\b[^.]{0,30}\b(hike|raise|tighten)/)){set("fed",0.25,"A Fed hike with no size given — assumed one typical 0.25% hike.");fedDone=true;}
+  if(!fedDone&&has(/\bfed\b[^.]{0,30}\b(cut|lower|ease)/)){set("fed",-0.25,"A Fed cut with no size given — assumed one typical 0.25% cut.");fedDone=true;}
+  if(!fedDone&&has(/rates?\s+(?:rise|go up|increase|higher)/)){signed("fed",/rates?/,0.5,"Rates rising.","Rates falling.");fedDone="fed"in settings;}
+  if(!fedDone&&has(/rates?\s+(?:fall|go down|decrease|lower)/)){signed("fed",/rates?/,0.5,"Rates rising.","Rates falling.");fedDone="fed"in settings;}
+  if(!fedDone&&has(/inflation\s+(?:surges?|spikes?|reaccelerates?|runs hot|jumps?)/)){
+    set("fed",0.5,"Inferred: surging inflation usually forces the Fed to hike — assumed +0.50%. Delete or tweak if you meant something else.");
+  }
+  /* --- macro / bank --- */
+  signed("longRate",/(10[-\s]?year|long[-\s]?term rates?|treasury yields?|bond yields?)/,0.5,
+    "Long-term yields up: new lending earns more (but the bond book loses value).",
+    "Long-term yields down: new lending earns less (bond book gains).");
+  if(has(/curve\s+(?:steepens?|steepening)|steeper curve/))set("curve",1,"A steeper curve widens the borrow-short/lend-long spread.");
+  if(has(/curve\s+(?:flattens?|inverts?)|flatter curve|inverted curve/))set("curve",-1,"A flatter/inverted curve squeezes the lending spread.");
+  if(defs.recession){
+    if(has(/(severe|deep|great|hard)\s+recession|recession\s+(?:hits hard|deepens)/))set("recession",2,"Severe recession: defaults, fee and spending drags together.");
+    else if(has(/mild\s+recession/))set("recession",1,"Mild recession shortcut.");
+    else if(has(/\brecession\b/))set("recession",1,"Recession mentioned — set to Mild; raise to Severe if you meant worse.");
+    else if(has(/soft landing|no recession/))set("recession",0,"Soft landing / no recession.");
+  }
+  if(defs.unemp){
+    if(m=t.match(/unemployment\s+(?:go(?:es)?\s+|rise[sd]?\s+|jump[sd]?\s+|climb[sd]?\s+)?to\s+(\d+(?:\.\d+)?)\s*%/)){
+      set("unemp",parseFloat(m[1])-4.1,"Unemployment to "+m[1]+"%, measured from roughly 4.1% today.");
+    }else{
+      signed("unemp",/unemployment|jobless/,1,
+        "Unemployment up: more defaults, more provisions set aside for loan losses.",
+        "Unemployment down: fewer defaults, provisions shrink.");
+    }
+    if(!("unemp"in settings)&&has(/layoffs?|job losses|defaults?\s+(?:rise|jump|surge)|charge[-\s]?offs?\s+(?:rise|jump|surge)|credit losses?\s+(?:rise|jump|surge)/))
+      set("unemp",0.7,"Layoffs/defaults rising — modelled through the unemployment/credit channel (+0.7pp).");
+  }
+  if(defs.depositPressure&&has(/deposits?\s+(?:flee|leave|flow out)|deposit outflows?/))
+    set("depositPressure",10,"Deposits fleeing: the bank must pay up to keep funding (assumed +10bp).");
+  else if(defs.depositPressure&&has(/deposit\s+(?:inflows?|growth)|deposits?\s+(?:grow|return|flow in)/))
+    set("depositPressure",-5,"Deposits flowing in: cheaper, stickier funding (assumed −5bp).");
+  else signed("depositPressure",/deposit/,10,
+    "Deposit pressure up: paying depositors more to keep their money.",
+    "Deposit pressure down: cheaper funding.");
+  if(defs.nim&&(has(/net interest margin|\bnim\b/)||has(/margins?\s+(?:expand|widen|improve|compress|squeeze|shrink)/)))
+    signed("nim",/net interest margin|\bnim\b|margins?/,5,
+      "Net interest margin wider: more spread on every loan/security.",
+      "Net interest margin narrower: less spread kept.");
+  signed("loanGrowth",/loan growth|loans?\s+(?:grow|growth|expand|shrink|contract)/,2,
+    "Extra loan growth: more interest collected.","Loans shrinking: less interest collected.");
+  if(defs.equities){
+    if(has(/stock market\s+(?:crash|collapse)|market\s+(?:crash|collapse)|bear market/)){
+      const amt=amountNear(/crash|collapse|bear market/);
+      set("equities",-(amt?amt.val:20),"Market crash: wealth-fee balances shrink.");
+    }else signed("equities",/stock market|equities|s&p|bull market|market\s+(?:rally|rallies|falls?|rises?|drops?|gains?)/,10,
+      "Markets up: wealth/asset-management fees follow balances up.",
+      "Markets down: wealth fees follow balances down.");
+  }
+  signed("trading",/trading/,10,"Trading revenue up: more client activity.","Trading revenue down: quieter/frozen markets.");
+  signed("ib",/investment banking|deal activity|deals?\s+(?:freeze|return|boom|dry)|ipos?|mergers?/,15,
+    "Deal activity up: more advisory/underwriting fees.","Deals drying up: banking fees fall.");
+  signed("card",/card spending|consumer spending|household spending/,4,
+    "Consumer/card spending up: more swipe fees.","Spending down: fewer swipe fees.");
+  /* --- chips / general --- */
+  if(defs.competition){
+    if(has(/competition\s+(?:eases|fades|weakens)|rivals?\s+(?:stumble|fail|fall behind)/))
+      set("competition",0,"Competition easing — share kept.");
+    else if(has(/competition|competitor|rival|share loss|lose[s]?\s+share|losing share|custom silicon|\bamd\b|\btpu\b|trainium/)){
+      const amt=amountNear(/competition|competitor|rival|share/);
+      set("competition",amt?amt.val:10,"Share lost to rivals"+(amt?" (you said "+amt.val+"%)":" (no size given — assumed 10%, tweak below)")+
+        "; with follow-through on, prices get cut to defend the rest.");
+    }
+  }
+  if(defs.capex)
+    signed("capex",/capex|capital spending|data[-\s]?cent(?:er|re)\s+(?:spending|build|capex)|hyperscalers?/,20,
+      "Data-centre capex up: hyperscalers ordering more.","Capex down/paused: orders pause with it.");
+  if(defs.exportCtl&&has(/export controls?|export ban|china\s+(?:ban|restrictions?)/)){
+    if(has(/severe|full ban|embargo|ban(?:s|ned)?\s+(?:all|everything)/))set("exportCtl",2,"Severe export controls: whole markets closed by law.");
+    else if(has(/loosen|ease|lift|relax/))set("exportCtl",-1,"Export controls loosening: a closed market reopens.");
+    else set("exportCtl",1,"Export controls tightening: fewer chips may be sold abroad.");
+  }
+  if(has(/price war/)){
+    if(defs.asp)set("asp",-15,"Price war: chip prices cut hard, straight out of profit.");
+    if(defs.pricing)set("pricing",-10,"Price war: prices cut to defend share.");
+  }else{
+    signed("asp",/chip prices?|\basp\b|prices?\s+(?:rise|fall|up|down|increase|drop|cut)|pricing/,10,
+      "Chip prices up: drops almost straight to profit.","Chip prices down: comes almost straight out of profit.");
+    signed("pricing",/prices?\s+(?:rise|fall|up|down|increase|drop|cut)|pricing|discounting/,5,
+      "Pricing power: charging more for the same product.","Price cuts/discounting: profit given away to hold share.");
+  }
+  signed("demand",/demand|orders?|unit sales|volume/,15,
+    "Demand up: more units sold at the gross margin.","Demand down: fewer units, fixed costs uncovered.");
+  if(defs.revGrowth)
+    signed("revGrowth",/revenue|sales\s+(?:grow|rise|fall|drop|growth)/,10,
+      "Revenue growth above baseline.","Revenue shrinking vs baseline.");
+  if(template==="chips"&&!("demand"in settings)&&has(/revenue\s+(?:falls?|drops?|declines?|grows?|rises?)/))
+    signed("demand",/revenue/,15,"Revenue growth read as unit demand (the driver behind it).",
+      "Revenue fall read as unit demand dropping.");
+  if(defs.grossMargin)
+    signed("grossMargin",/gross margin|margins?\s+(?:expand|widen|improve|compress|squeeze|shrink|fall|rise)/,3,
+      "Gross margin wider: more of each sales dollar kept.","Gross margin squeezed: costs/mix eat each sale.");
+  if(template!=="bank"&&has(/\brecession\b/)&&!("demand"in settings))
+    set("demand",-15,"Recession read as a demand hit for this template (assumed −15%).");
+  /* --- costs, buybacks, tax (all templates) --- */
+  signed(defs.expenses?"expenses":"opex",/operating expenses|\bopex\b|expenses?|costs?\s+(?:rise|fall|up|down|increase|cut|jump)/,5,
+    "Costs up: dollar-for-dollar out of profit.","Costs down: drops straight to EPS.");
+  if(has(/buybacks?|repurchases?/)){
+    const amt=amountNear(/buybacks?|repurchases?/);
+    if(has(/stop|halt|suspend|pause|end/))set("buyback",-10,"Buybacks stopped: more shares left, EPS trimmed.");
+    else set("buyback",amt&&amt.unit==="$B"?amt.val:10,
+      "Extra buybacks: same profit across fewer shares, EPS up"+(amt&&amt.unit==="$B"?" (you said $"+amt.val+"B)":" (assumed $10B, tweak below)")+".");
+  }
+  if(has(/\btax(?:es| rate)?\b/)){
+    const amt=amountNear(/\btax/);
+    const mag=amt?amt.val:2;
+    if(has(/tax\s+(?:cut|cuts|lower|reduction|relief)|lower taxes/))
+      set("tax",-mag,"Tax cut: more of each pre-tax dollar kept"+(amt?"":" (assumed 2pp)")+".");
+    else if(has(/tax\s+(?:hike|increase|rise|higher)|higher taxes/))
+      set("tax",mag,"Tax rise: bigger government slice of profit"+(amt?"":" (assumed 2pp)")+".");
+  }
+  return{settings,notes};
+}
+const CUSTOM_EXAMPLES={
+ bank:["Fed cuts twice, recession hits, unemployment jumps, trading revenue falls 15%",
+       "Fed hikes 50bp to fight inflation, curve steepens, loan growth up 3%",
+       "Stock market crashes 25%, deals freeze, card spending falls, deposits flee"],
+ chips:["Rival chip launches, competition takes 15% share, chip prices fall 10%",
+        "Hyperscalers cut data-center capex 30%, demand falls, export controls tighten",
+        "Demand booms 25%, chip prices rise 5%, gross margin expands"],
+ general:["Recession hits, demand falls 15%, price cuts of 5%, costs rise",
+          "Revenue grows 15%, pricing power up 4%, buybacks of $10B",
+          "Fed hikes 1%, margins squeeze, tax rate rises 2%"]};
+function renderCustomExamples(){
+  const host=$("customExamples");if(!host)return;host.innerHTML="";
+  (CUSTOM_EXAMPLES[template]||[]).forEach(ex=>{
+    const b=document.createElement("button");b.type="button";b.textContent="“"+ex+"”";
+    b.addEventListener("click",()=>{$("customText").value=ex;$("customText").focus();});
+    host.appendChild(b);
+  });
+}
+function refreshParseResult(){
+  const el=$("parseResult");if(!el||!lastResult)return;
+  el.innerHTML="Result now: EPS <b class='num'>"+fmt$(lastResult.eps)+"</b> · net earnings <b class='num'>"+
+    fmtB(lastResult.netCommon)+"</b> · fair value <b class='num'>"+fmt$(lastResult.fair)+
+    "</b> · good purchase price <b class='num pos'>"+fmt$(lastResult.buy)+"</b>. "+
+    "Scroll to the bars to see each explanation and live impact.";
+}
+function renderParseSummary(parsed,text){
+  const host=$("parseSummary");
+  if(!parsed.notes.length){
+    host.innerHTML="<div class='note'><b>I couldn't pick out any bar settings from that.</b> "+
+      "Try naming a force and a direction or size — e.g. “Fed cuts twice”, “demand falls 20%”, "+
+      "“competition takes 15% share”, “unemployment jumps”, “export controls tighten”. "+
+      "Nothing was changed.</div>";
+    return;
+  }
+  let html="<h3>Here's how I read your scenario — "+parsed.notes.length+" bar"+
+    (parsed.notes.length===1?"":"s")+" set</h3>"+
+    "<p class='sub'>“"+esc(text)+"”<br>Tweak any number (or remove a line) and earnings update instantly. "+
+    "Bars you didn't mention were reset to baseline"+
+    ($("cascadeToggle").checked?"; auto follow-through may also have moved linked bars":"")+".</p>"+
+    "<p class='sub' id='parseResult'></p>";
+  parsed.notes.forEach(n=>{
+    const def=DRIVERS[template].find(d=>d.id===n.id);
+    html+="<div class='parse-row' data-parse-row='"+n.id+"'>"+
+      "<span><b>"+esc(def.label)+"</b> <span class='num' data-parse-val>"+esc(driverValueText(def,drivers[n.id]))+"</span></span>"+
+      "<span style='display:flex;gap:6px;align-items:center'>";
+    if(def.type==="seg"){
+      html+="<select data-parse-input='"+n.id+"' aria-label='"+esc(def.label)+"'>";
+      def.seg.forEach((sv,i)=>{html+="<option value='"+sv+"'"+
+        (Math.abs(drivers[n.id]-sv)<1e-9?" selected":"")+">"+esc(def.segLabels[i])+"</option>";});
+      html+="</select>";
+    }else{
+      html+="<input type='number' step='"+def.step+"' min='"+def.min+"' max='"+def.max+
+        "' value='"+drivers[n.id]+"' data-parse-input='"+n.id+"' aria-label='"+esc(def.label)+
+        " value ("+esc(def.unit||"")+")'><span class='small'>"+esc(def.unit||"")+"</span>";
+    }
+    html+="<button class='btn' data-parse-remove='"+n.id+"' aria-label='Remove "+esc(def.label)+"'>✕</button></span>"+
+      "<span class='why'>"+esc(n.why)+"</span></div>";
+  });
+  host.innerHTML=html;
+  host.querySelectorAll("[data-parse-input]").forEach(inp=>{
+    inp.addEventListener("input",()=>{
+      const id=inp.dataset.parseInput,def=DRIVERS[template].find(d=>d.id===id);
+      let v=parseFloat(inp.value);if(!isFinite(v))return;
+      if(def.type!=="seg")v=clamp(v,def.min,def.max);
+      drivers[id]=v;syncDriverUI();update();refreshParseResult();
+      const row=host.querySelector("[data-parse-row='"+id+"'] [data-parse-val]");
+      if(row)row.textContent=driverValueText(def,v);
+    });
+  });
+  host.querySelectorAll("[data-parse-remove]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      const id=btn.dataset.parseRemove,def=DRIVERS[template].find(d=>d.id===id);
+      drivers[id]=def.def;syncDriverUI();update();refreshParseResult();
+      const row=host.querySelector("[data-parse-row='"+id+"']");
+      if(row)row.style.opacity=".45";
+      btn.disabled=true;
+    });
+  });
+  refreshParseResult();
+}
+function applyCustomScenario(){
+  const text=$("customText").value.trim();
+  if(!text){$("speechStatus").textContent="Type or speak a scenario first — or tap an example above.";return;}
+  const parsed=parseScenario(text);
+  if(!parsed.notes.length){renderParseSummary(parsed,text);return;}
+  undoDrivers=Object.assign({},drivers);
+  $("undoCustomBtn").disabled=false;
+  drivers=defaultDrivers(template);
+  Object.assign(drivers,parsed.settings);
+  if($("cascadeToggle").checked){
+    if(parsed.settings.fed!==undefined)cascade("fed");
+    if(parsed.settings.competition!==undefined)cascade("competition");
+    if(parsed.settings.capex!==undefined)cascade("capex");
+    Object.assign(drivers,parsed.settings);
+  }
+  lastParse={text,settings:Object.assign({},parsed.settings)};
+  renderDrivers();update();renderParseSummary(parsed,text);
+  log("Custom scenario applied ("+template+"): "+parsed.notes.map(n=>n.id+"="+drivers[n.id]).join(", ")+
+      " — from: \""+text+"\"");
+}
+$("applyCustomBtn").addEventListener("click",applyCustomScenario);
+$("undoCustomBtn").addEventListener("click",()=>{
+  if(!undoDrivers)return;
+  drivers=undoDrivers;undoDrivers=null;$("undoCustomBtn").disabled=true;
+  renderDrivers();update();
+  $("parseSummary").innerHTML="<p class='sub'>Undone — bars are back to where they were before that scenario.</p>";
+});
+$("saveCustomBtn").addEventListener("click",()=>{
+  const text=$("customText").value.trim();
+  const name=$("customName").value.trim()||
+    (text?base.ticker+": "+text.slice(0,60):base.ticker+" custom scenario "+(savedScenarios.length+1));
+  savedScenarios.push({name,template,drivers:Object.assign({},drivers),
+    base:Object.assign({},base),valuation:Object.assign({},valuation),text:text||undefined});
+  $("customName").value="";renderScenarioTable();
+  $("speechStatus").textContent="Saved “"+name+"” in the compare table below, with your words attached.";
+  log("Saved custom scenario '"+name+"'.");
+});
+/* voice input (Web Speech API where the browser offers it) */
+(function setupSpeech(){
+  const btn=$("micBtn"),status=$("speechStatus");
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){
+    btn.disabled=true;btn.textContent="🎙 Voice not supported in this browser — type instead";
+    status.textContent="Speech recognition isn't available here (it works in Chrome/Edge on most devices). Typing works everywhere.";
+    return;
+  }
+  let rec=null,listening=false,baseText="";
+  btn.addEventListener("click",()=>{
+    if(listening){rec.stop();return;}
+    rec=new SR();rec.lang="en-US";rec.interimResults=true;rec.continuous=true;
+    baseText=$("customText").value.trim();
+    rec.onresult=e=>{
+      let finalTxt="",interim="";
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        if(e.results[i].isFinal)finalTxt+=e.results[i][0].transcript;
+        else interim+=e.results[i][0].transcript;
+      }
+      if(finalTxt)baseText=(baseText?baseText+" ":"")+finalTxt.trim();
+      $("customText").value=(baseText+(interim?" "+interim:"")).trim();
+      status.textContent="Listening… tap Stop when you're done, then edit the text if needed and Apply.";
+    };
+    rec.onerror=e=>{
+      status.textContent=e.error==="not-allowed"||e.error==="service-not-allowed"
+        ?"Microphone permission was blocked — allow it in the browser, or just type your scenario."
+        :"Voice input stopped ("+e.error+") — your text so far is kept; typing still works.";
+    };
+    rec.onend=()=>{listening=false;btn.textContent="🎙 Speak scenario";btn.classList.remove("mic-live");
+      if($("customText").value.trim())status.textContent="Got it — check the words above, edit if needed, then Apply scenario.";};
+    try{rec.start();listening=true;btn.textContent="⏹ Stop listening";btn.classList.add("mic-live");
+      status.textContent="Listening… describe the scenario, e.g. “Fed cuts twice and unemployment jumps.”";}
+    catch(err){status.textContent="Couldn't start voice input ("+err.message+") — typing still works.";}
+  });
+})();
+
+/* ============ wiring ============ */
+$("loadBtn").addEventListener("click",()=>loadTicker($("tickerInput").value));
+$("tickerInput").addEventListener("keydown",e=>{if(e.key==="Enter")loadTicker($("tickerInput").value);});
+document.querySelectorAll("[data-quick]").forEach(btn=>
+  btn.addEventListener("click",()=>loadTicker(btn.dataset.quick)));
+document.querySelectorAll("#templateSeg button").forEach(btn=>
+  btn.addEventListener("click",()=>{
+    template=btn.dataset.template;drivers=defaultDrivers(template);
+    undoDrivers=null;$("undoCustomBtn").disabled=true;
+    syncTemplateSeg();renderDrivers();renderProbSliders();update();
+  }));
+$("resetBtn").addEventListener("click",()=>{drivers=defaultDrivers(template);renderDrivers();update();});
+$("saveScenarioBtn").addEventListener("click",()=>{
+  const name=$("scenarioName").value.trim()||
+    (base.ticker+" scenario "+(savedScenarios.length+1));
+  savedScenarios.push({name,template,drivers:Object.assign({},drivers),
+    base:Object.assign({},base),valuation:Object.assign({},valuation)});
+  $("scenarioName").value="";renderScenarioTable();
+  log("Saved scenario '"+name+"'.");
+});
+function download(filename,text,type){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type:type||"application/json"}));
+  a.download=filename;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+$("exportBtn").addEventListener("click",()=>{
+  download("sensitivity-scenarios.json",JSON.stringify(savedScenarios,null,2));
+});
+$("importBtn").addEventListener("click",()=>$("importFile").click());
+$("importFile").addEventListener("change",e=>{
+  const f=e.target.files[0];if(!f)return;
+  f.text().then(t=>{const arr=JSON.parse(t);
+    if(Array.isArray(arr)){savedScenarios=savedScenarios.concat(arr);renderScenarioTable();
+      log("Imported "+arr.length+" scenario(s).");}
+  }).catch(err=>log("Import failed: "+err.message));
+});
+$("downloadAppBtn").addEventListener("click",()=>{
+  download("index.html","<!doctype html>\n"+document.documentElement.outerHTML,"text/html");
+  log("Downloaded the app as one HTML file — commit it as index.html to host on GitHub Pages.");
+});
+$("fetchQuoteBtn").addEventListener("click",async()=>{
+  try{const q=await fetchQuote(base.ticker);base.price=q.price;
+    base.source+=" Price updated live from "+q.src+" ($"+q.price+").";
+    renderBaseline();update();setStatus("Live quote · "+base.ticker,"live");}
+  catch(e){log("Quote fetch failed: "+e.message);setStatus("Quote fetch failed — snapshot price kept","err");}
+});
+$("fetchFilingsBtn").addEventListener("click",async()=>{
+  setStatus("Fetching SEC filings for "+base.ticker+"…","");
+  try{const b=await fetchFilings(base.ticker);b.price=base.price;base=b;template=b.template;
+    drivers=defaultDrivers(template);syncTemplateSeg();renderDrivers();renderProbSliders();
+    renderBaseline();update();setStatus("Live SEC filings · "+base.ticker,"live");}
+  catch(e){log("SEC filings fetch failed: "+e.message+
+      " — embedded baseline kept and labelled as such.");
+    setStatus("SEC fetch blocked — embedded baseline","err");}
+});
+$("fetchFredBtn").addEventListener("click",async()=>{
+  const key=$("keyFred").value.trim();
+  if(!key){log("FRED needs a free API key (fred.stlouisfed.org) — paste it above. Embedded macro snapshot: fed funds 4.00–4.25% (9 Dec 2026), 10-yr ≈4.92%.");return;}
+  for(const [series,label] of [["DFF","Fed funds effective"],["DGS10","10-yr Treasury"],["UNRATE","Unemployment"]]){
+    try{
+      const j=await fetchJSON("https://api.stlouisfed.org/fred/series/observations?series_id="+series+
+        "&api_key="+encodeURIComponent(key)+"&file_type=json&sort_order=desc&limit=1");
+      const o=j.observations&&j.observations[0];
+      if(o)log("FRED "+label+": "+o.value+"% ("+o.date+")");
+    }catch(e){log("FRED "+label+" failed: "+e.message);}
+  }
+});
+
+/* macro context strip */
+$("macroContext").innerHTML=
+ ["Fed funds 4.00–4.25% (hiked 9 Dec 2026)","Dots: 4.6% end-2027 → two more hikes",
+  "10-yr Treasury ≈4.92%","Unemployment ≈4.0–4.1%","GDP SEP 2.9% ’26 / 2.5% ’27",
+  "BAC $45.32 · NVDA $125.57 (10 Dec close)"]
+ .map(t=>"<span class='pill'>"+esc(t)+"</span>").join("");
+
+/* init */
+renderDrivers();renderValuationDrivers();renderProbSliders();renderBaseline();update();
+fetchFedFunds(false);
+setStatus("Embedded baseline · BAC","");
+log("Ready. Embedded BAC/NVDA baselines from latest filings; live SEC/Stooq fetches attempted on Load.");
+</script>
+</body>
+</html>
