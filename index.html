@@ -155,7 +155,28 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:20px}
   border-radius:10px;background:var(--panel2);min-height:44px;font-size:16px;font-weight:700}
 .parse-row select{padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;
   background:var(--panel2);min-height:44px;font-size:15px;font-weight:700;max-width:170px}
+#driversTitle{scroll-margin-top:150px}
 .mic-live{background:var(--negbg)!important;border-color:var(--neg)!important;color:var(--neg)!important}
+/* scenario stock finder */
+.finder-grid{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);margin-top:12px}
+@media(min-width:760px){.finder-grid{grid-template-columns:1fr 1fr}}
+.stock-card{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel2);min-width:0}
+.stock-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.stock-ticker{font-size:20px;font-weight:800;letter-spacing:.02em}
+.stock-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:10px 0;font-size:13.5px}
+@media(min-width:480px){.stock-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.stock-metrics .v{font-weight:800;font-size:15.5px}
+.upside-badge{font-weight:800;border-radius:999px;padding:4px 10px;font-size:13px;white-space:nowrap}
+.upside-badge.pos{background:var(--posbg)} .upside-badge.neg{background:var(--negbg)}
+.helpshurts{display:grid;gap:10px;margin-top:10px}
+@media(min-width:700px){.helpshurts{grid-template-columns:1fr 1fr}}
+.helpshurts>div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel2)}
+.helpshurts p{margin:4px 0;font-size:14px;line-height:1.45}
+.finder-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch;margin-top:12px}
+.finder-controls select{flex:1 1 200px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;
+  background:var(--panel2);min-height:48px;font-size:15px;font-weight:700}
+.toggle-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+@media(prefers-color-scheme:dark){.toggle-btn[aria-pressed="true"]{color:#06231c}}
 </style>
 </head>
 <body>
@@ -166,7 +187,9 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:20px}
   <p class="lede">Type a ticker, drag the bars, and watch revenue, net earnings, EPS and a
   Graham/Buffett-style fair value move in real time. Bank of America and NVIDIA are worked
   examples built from their latest filings; any other ticker pulls its filed financials from
-  SEC EDGAR (free) and gets the driver set that fits its business.</p>
+  SEC EDGAR (free) and gets the driver set that fits its business. Or flip it around with
+  <b>Find stocks for a scenario</b> below: pick a future — Fed hikes, recession, an AI boom, your
+  own words — and see which of 54 well-known stocks it helps or hurts.</p>
   <div class="context" id="macroContext"></div>
   <p style="margin:10px 0 0"><a class="pill" style="text-decoration:none;color:var(--ink);min-height:40px"
     href="https://buymeacoffee.com/carlmeiselman" target="_blank" rel="noopener noreferrer">☕ Buy me a coffee — support this free app</a></p>
@@ -245,6 +268,44 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:20px}
   </div>
   <p class="small" style="margin:6px 0 0">Saving keeps your original words attached to the scenario
   in the compare table below (and in the JSON export).</p>
+</section>
+
+<section class="card" aria-label="Find stocks for a scenario">
+  <h2>Find stocks for a scenario</h2>
+  <p class="sub">Pick a ready-made future, describe your own in plain words (type or speak), or use
+  the bars you've already set in the model below. The finder runs that same scenario through
+  <b id="finderCount">a built-in universe of well-known stocks</b> across banks, chips, tech, consumer,
+  energy, healthcare, industrials, utilities, REITs and more — using the same driver logic as the
+  single-stock model — then ranks who wins, who loses, and who is already trading below the
+  scenario's good purchase price. Tap any result to open it in the full model with the scenario applied.</p>
+  <div class="presetrow" id="finderPresets"></div>
+  <div class="field">
+    <label for="finderText">…or describe your own scenario to search with</label>
+    <textarea id="finderText" rows="2" style="font-size:16.5px;line-height:1.45"
+      placeholder="e.g. Oil prices surge, Fed hikes twice, consumers pull back, AI spending keeps booming"></textarea>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <button class="btn" id="finderMicBtn" type="button">🎙 Speak scenario</button>
+    <button class="btn primary" id="finderApplyBtn" type="button">Find stocks for my scenario →</button>
+    <button class="btn" id="finderUseBarsBtn" type="button">Use my current model bars</button>
+    <button class="btn" id="finderRefreshBtn" type="button">Try live price refresh (Stooq)</button>
+  </div>
+  <p class="small" id="finderSpeechStatus" style="margin:8px 0 0"></p>
+  <p class="small" id="finderDataNote" style="margin:4px 0 0"></p>
+  <div id="finderExplain" style="margin-top:12px"></div>
+  <div class="vlab" style="margin-top:16px">Rank by</div>
+  <div class="seg" id="finderSort" role="group" aria-label="Sort finder results" style="margin-top:6px">
+    <button data-sort="upside" aria-pressed="true">Biggest upside</button>
+    <button data-sort="eps" aria-pressed="false">Biggest EPS jump</button>
+    <button data-sort="cheapest" aria-pressed="false">Cheapest vs buy price</button>
+    <button data-sort="defensive" aria-pressed="false">Most defensive</button>
+  </div>
+  <div class="finder-controls">
+    <select id="finderSector" aria-label="Filter by sector"></select>
+    <button class="btn toggle-btn" id="finderBelowBuy" type="button" aria-pressed="false">Only stocks below their scenario buy price</button>
+  </div>
+  <p class="sub" id="finderResultCount" style="margin:10px 0 0"></p>
+  <div class="finder-grid" id="finderResults"></div>
 </section>
 
 <div class="layout">
@@ -394,7 +455,11 @@ footer{color:var(--muted);font-size:13px;line-height:1.6;margin-top:20px}
   gross margin 74.8%, net income $65.3B, EPS $2.70; price $125.57 at 10 Dec 2026 close.
   Macro: FOMC 9 Dec 2026 raised fed funds to 4.00–4.25%, median dot 4.6% end-2027, GDP 2.9% (2026) /
   2.5% (2027), unemployment 4.1–4.2%; 10-yr Treasury ≈4.92% on 10 Dec.
-  Live fetches, when they succeed, replace the snapshot and are timestamped in the data log.</p>
+  Live fetches, when they succeed, replace the snapshot and are timestamped in the data log.
+  The scenario finder's 54-stock universe starts from rounded embedded price/EPS snapshots for
+  screening (REITs show FFO/AFFO per share), labelled as embedded on every card until a live
+  Stooq/SEC refresh succeeds; sensitivities are transparent estimates scaled from the worked
+  examples, not company guidance.</p>
   <p>Single self-contained HTML file — download it above and drop it into a GitHub repo as
   <span class="num">index.html</span> to host on GitHub Pages. No server, no build step, no paid keys required.</p>
   <p>Free to use — if it helped your thinking, you can
@@ -1063,7 +1128,9 @@ function update(){
   $("vFairDelta").innerHTML="price now "+fmt$(base.price)+" · <span class='"+(r.fair>=base.price?"pos":"neg")+"'>"+
     fmtPct(base.price?(r.fair/base.price-1)*100:0)+" to fair value</span>";
   $("vBuy").textContent=fmt$(r.buy);
-  $("vBuyDelta").innerHTML=base.price<=r.buy
+  $("vBuyDelta").innerHTML=r.buy<=0.01
+    ?"<span class='neg'>No buy price — scenario EPS is wiped out</span>"
+    :base.price<=r.buy
     ?"<span class='pos'>Price is at/below your buy price ✓</span>"
     :"Price is <span class='neg'>"+fmtPct((base.price/r.buy-1)*100)+"</span> above your buy price — wait or demand more safety";
   /* waterfall */
@@ -1121,6 +1188,8 @@ function update(){
   function vrow(l,v,val){return "<tr><td>"+l+"</td><td class='num'>"+v+"</td><td class='num "+
     (val==null?"":val>=base.price?"pos":"neg")+"'>"+(val==null?"—":fmtPct((val/base.price-1)*100))+"</td></tr>";}
   renderProbTable();renderScenarioTable();renderPillars();updateLiveExplains();
+  if(window.__finderReady&&typeof renderFinderResults==="function"){
+    renderFinderExplain();renderFinderResults();}
 }
 
 /* valuation sliders */
@@ -1644,7 +1713,7 @@ function parseScenario(raw){
     }
   }
   if(defs.capex)
-    signed("capex",/capex|capital spending|data[-\s]?cent(?:er|re)\s+(?:spending|build|capex)|hyperscalers?/,20,
+    signed("capex",/capex|capital spending|ai spending|data[-\s]?cent(?:er|re)\s+(?:spending|build|capex)|hyperscalers?/,20,
       "Data-centre capex up: hyperscalers ordering more.","Capex down/paused: orders pause with it.");
   if(defs.exportCtl&&has(/export controls?|export ban|china\s+(?:ban|restrictions?)/)){
     if(has(/severe|full ban|embargo|ban(?:s|ned)?\s+(?:all|everything)/))set("exportCtl",2,"Severe export controls: whole markets closed by law.");
@@ -1844,6 +1913,578 @@ $("saveCustomBtn").addEventListener("click",()=>{
       status.textContent="Listening… describe the scenario, e.g. “Fed cuts twice and unemployment jumps.”";}
     catch(err){status.textContent="Couldn't start voice input ("+err.message+") — typing still works.";}
   });
+})();
+
+/* ============ scenario stock finder ============ */
+/* Compact universe: [ticker,name,sector,template,price,eps,sharesB,revenueB,grossMargin%,
+   valuation P/E,DCF growth%,cycle sensitivity,rate sensitivity,one-line trait]
+   Prices/EPS are a rounded embedded snapshot for screening (see the note in the finder);
+   BAC/NVDA use their filing baselines above. REIT "EPS" is FFO/AFFO per share. */
+const UNIVERSE_RAW=[
+["BAC","Bank of America","Banks","bank",45.32,4.32,7.04,119.8,55,11,4,1,1,"Huge low-cost deposit base; asset-sensitive, so hikes help interest income."],
+["JPM","JPMorgan Chase","Banks","bank",305,18.5,2.75,182,55,13,5,1,.9,"Diversified giant — consumer, markets and banking fees cushion any one hit."],
+["WFC","Wells Fargo","Banks","bank",82,6.2,3.1,82,55,12,4,1.05,1.1,"Deposit-rich lender; rate moves flow strongly into interest income."],
+["GS","Goldman Sachs","Banks","bank",780,42,.31,58,55,12,5,1.3,.35,"Trading and deal fees dominate — markets and M&A windows matter more than rates."],
+["MS","Morgan Stanley","Banks","bank",165,9.5,1.58,62,55,14,6,1.25,.35,"Wealth-management fees plus trading; equity markets drive the story."],
+["USB","U.S. Bancorp","Banks","bank",48,4.4,1.55,29,55,11,4,1,1.05,"Payments-heavy regional bank; steady fees, rate-sensitive lending."],
+["SCHW","Charles Schwab","Finance & payments","bank",95,4.6,1.82,21,55,18,8,1.2,2.4,"Client cash earns more when rates are high; markets drive asset fees."],
+["V","Visa","Finance & payments","general",340,11.5,1.92,40,80,26,10,.8,.2,"Toll road on card spending; almost no credit risk of its own."],
+["MA","Mastercard","Finance & payments","general",560,15,.92,32,76,28,11,.8,.2,"Same toll-road model as Visa — spending volume is the driver."],
+["BRK-B","Berkshire Hathaway B","Finance & payments","general",470,20,2.16,370,30,20,5,.6,.3,"Insurance float earns more at higher rates; huge cash pile is a shock absorber."],
+["NVDA","NVIDIA","Chips & AI","chips",125.57,10.8,24.18,463.4,74.8,16,16,1,.3,"The AI accelerator platform (CUDA moat); hyperscaler capex is the demand engine."],
+["AMD","Advanced Micro Devices","Chips & AI","chips",165,4.2,1.62,34,52,28,16,1.1,.3,"Challenger in AI/data-centre chips — share gains or losses swing it hard."],
+["AVGO","Broadcom","Chips & AI","chips",340,6.8,4.7,63,68,30,15,.9,.3,"Custom AI chips for hyperscalers plus infrastructure software."],
+["MU","Micron","Chips & AI","chips",110,7.5,1.12,37,40,14,12,1.3,.5,"HBM memory for AI systems; memory pricing is famously cyclical."],
+["INTC","Intel","Chips & AI","chips",38,.6,4.4,53,35,25,8,1.1,.4,"Turnaround story on a thin EPS base — small dollar moves look huge in %."],
+["AMAT","Applied Materials","Chips & AI","chips",210,9,.8,29,48,20,10,1.2,.4,"Sells the machines that make chips; follows fab spending."],
+["TSM","Taiwan Semiconductor","Chips & AI","chips",290,10,5.18,122,58,24,14,1,.3,"Makes most of the world's advanced chips, whoever designs them."],
+["QCOM","Qualcomm","Chips & AI","chips",175,11,1.1,44,56,15,7,.8,.3,"Phone chips and licensing; handset demand plus AI-PC optionality."],
+["AAPL","Apple","Tech","general",265,7.6,14.8,416,46,28,8,.7,.3,"Installed base + services; pricing power, but priced for quality."],
+["MSFT","Microsoft","Tech","general",515,14,7.43,282,69,30,12,.65,.2,"Cloud + Office + AI copilot; recurring revenue makes it defensive for tech."],
+["GOOGL","Alphabet","Tech","general",310,10.5,12.1,385,58,24,11,.75,.2,"Search/ads cash machine funding its own AI build-out."],
+["META","Meta Platforms","Tech","general",660,26,2.53,201,82,22,12,.9,.2,"Ad machine with huge margins; AI capex is the swing factor."],
+["AMZN","Amazon","Tech","general",235,6.8,10.7,716,48,28,13,1,.5,"AWS profits + retail scale; consumer and cloud both matter."],
+["CRM","Salesforce","Tech","general",265,7.5,.95,41,76,26,11,.7,.3,"Enterprise software subscriptions; AI agents are the growth bet."],
+["HD","Home Depot","Consumer","general",385,15,.99,165,34,22,7,1.1,.7,"Housing turnover and renovation drive it; mortgage rates matter."],
+["WMT","Walmart","Consumer","general",105,2.9,8,680,25,28,7,.4,.4,"Defensive retail giant — shoppers trade down to it in hard times."],
+["COST","Costco","Consumer","general",920,18.5,.44,275,13,38,10,.5,.3,"Membership warehouse moat; superb business, premium price."],
+["MCD","McDonald's","Consumer","general",305,12,.72,26,57,24,7,.55,.6,"Franchise royalties — steadier than most consumer names."],
+["NKE","Nike","Consumer","general",72,2.4,1.48,51,42,22,6,1.2,.5,"Brand power vs fashion cycles and China demand."],
+["TSLA","Tesla","Consumer","general",430,2.2,3.22,98,18,45,18,1.4,.8,"Priced for robotaxi/AI growth, not today's car EPS — valuation dominates."],
+["DIS","Disney","Media & telecom","general",112,5.8,1.8,94,35,18,7,1,.8,"Parks + streaming + ESPN; consumer mood and content hits."],
+["NFLX","Netflix","Media & telecom","general",95,2.6,4.3,45,48,35,16,.8,.3,"Streaming leader with pricing power; ads tier adds growth."],
+["T","AT&T","Media & telecom","general",25,2.3,7.2,122,42,11,3,.45,1.6,"Steady phone bills, heavy debt — rate moves hit financing costs."],
+["VZ","Verizon","Media & telecom","general",44,4.7,4.2,134,43,10,3,.4,1.6,"Same shape as AT&T: defensive revenue, rate-sensitive balance sheet."],
+["PG","Procter & Gamble","Staples","general",165,6.8,2.35,84,51,22,6,.45,.5,"Soap, diapers, razors — people buy them in any economy."],
+["KO","Coca-Cola","Staples","general",72,3,4.3,47,61,22,6,.4,.5,"Global beverage brand; pricing power, slow growth."],
+["PEP","PepsiCo","Staples","general",150,8.2,1.37,92,54,19,6,.45,.6,"Snacks + drinks; defensive, with commodity-cost exposure."],
+["XOM","Exxon Mobil","Energy","general",120,7.8,4.4,344,32,13,4,1.2,.4,"Oil/gas price leverage with a fortress balance sheet."],
+["CVX","Chevron","Energy","general",155,10,1.85,200,35,13,4,1.15,.4,"Same oil leverage as Exxon, slightly gassier mix."],
+["SLB","SLB (Schlumberger)","Energy","general",42,3.2,1.38,36,20,14,6,1.35,.6,"Oilfield services — follows producers' drilling budgets."],
+["UNH","UnitedHealth","Healthcare","general",330,16,.92,448,22,18,7,.5,.5,"Health insurance + care delivery; medical-cost trends are the risk."],
+["LLY","Eli Lilly","Healthcare","general",950,22,.95,65,83,32,16,.55,.3,"GLP-1 weight-loss franchise; growth priced in, competition coming."],
+["JNJ","Johnson & Johnson","Healthcare","general",190,10.5,2.4,94,69,18,6,.45,.4,"Diversified healthcare staple; litigation is the overhang."],
+["ABBV","AbbVie","Healthcare","general",215,12,1.77,61,71,16,6,.5,.7,"Immunology drugs carry it; patent cliffs are the watch item."],
+["CAT","Caterpillar","Industrials","general",520,21,.47,65,30,18,7,1.25,.6,"Construction/mining machinery — a classic economic-cycle bellwether."],
+["GE","GE Aerospace","Industrials","general",305,6.2,1.05,38,36,32,11,.9,.4,"Jet engines + servicing; air-travel growth with a long backlog."],
+["UNP","Union Pacific","Industrials","general",235,12,.61,24,60,20,7,1,.7,"Railroad duopoly economics; freight volumes track the economy."],
+["HON","Honeywell","Industrials","general",215,10.5,.65,40,38,20,7,.9,.6,"Aerospace + automation conglomerate; steady industrial compounder."],
+["NEE","NextEra Energy","Utilities","general",82,3.6,2.05,27,45,20,6,.35,2,"Regulated utility + renewables; debt-heavy, so rates move its value."],
+["DUK","Duke Energy","Utilities","general",122,6.2,.77,31,45,18,5,.3,2,"Plain-vanilla regulated utility; bond-like, rate-sensitive."],
+["SO","Southern Company","Utilities","general",92,4,1.1,29,45,20,5,.3,2,"Southeast regulated utility; data-centre power demand is the upside."],
+["PLD","Prologis","REITs","general",135,6.2,.93,9,70,22,6,.6,2.2,"Warehouse landlord (FFO/share shown); e-commerce + rates drive it."],
+["AMT","American Tower","REITs","general",195,10,.47,11,65,20,7,.5,2,"Cell-tower landlord (AFFO/share shown); long leases, rate-sensitive."],
+["O","Realty Income","REITs","general",58,4.2,.88,5.2,75,15,4,.45,1.9,"Monthly-dividend retail landlord (AFFO/share shown); bond-like."]];
+function universeStock(raw){
+  const [ticker,name,sector,tmpl,price,eps,shares,revenue,gm,peVal,dcfG,cycle,rate,trait]=raw;
+  if(EMBEDDED[ticker]){
+    const b=Object.assign({},EMBEDDED[ticker]);
+    return Object.assign(b,{sector,trait,cycle,rate,peVal,dcfG,
+      discount:tmpl==="chips"?11:10,livePrice:false,priceDate:"embedded snapshot"});
+  }
+  const tax=tmpl==="bank"?24:tmpl==="chips"?15:21;
+  const netCommon=eps*shares;
+  const expRatio=tmpl==="bank"?.62:tmpl==="chips"?.16:
+    (sector==="Utilities"||sector==="REITs"||sector==="Energy")?.22:.26;
+  const bvps=tmpl==="bank"?price/1.25:sector==="REITs"?price/1.8:price/4.5;
+  const discount=(sector==="Utilities"||sector==="REITs")?8.5:
+    (sector==="Staples"||sector==="Healthcare")?9.5:
+    (tmpl==="chips"||sector==="Tech")?11:10;
+  return {ticker,name,sector,template:tmpl,price,eps,shares,revenue,netCommon,
+    bvps,tbvps:bvps,grossMargin:gm,opMargin:clamp(netCommon/(1-tax/100)/revenue*100,2,70),
+    roe:clamp(eps/bvps*100,4,60),roic:clamp(eps/bvps*80,3,50),growth:dcfG,
+    debtEquity:tmpl==="general"?Math.max(.15,rate*.9):tmpl==="bank"?1.1:.3,
+    divYield:sector==="Utilities"||sector==="REITs"?3.2:sector==="Staples"?2.6:1,
+    pe:peVal,dcfGrowth:dcfG,discount,tax,expense:revenue*expRatio,estimated:true,
+    trait,cycle,rate,peVal,dcfG,livePrice:false,priceDate:"embedded snapshot",
+    source:"Embedded approximate baseline for screening (rounded price/EPS snapshot in this app, Dec 2026) — not live. "+
+      "Use 'Fetch filings / quote' in the data section to refresh "+ticker+" from SEC EDGAR/Stooq.",
+    note:trait};
+}
+const UNIVERSE=UNIVERSE_RAW.map(universeStock);
+const FINDER_PRESETS=[
+ {id:"hikes",name:"🏦 Fed hikes +1.00%",
+  byTemplate:{bank:{fed:1,longRate:.4,unemp:.15,equities:-8,ib:-12,trading:5,loanGrowth:-1.5,card:-1,depositPressure:2},
+    chips:{fed:1,demand:-5,capex:-8},general:{fed:1,demand:-4}},
+  tilts:{"Utilities":-4,"REITs":-6,"Consumer":-4,"Staples":1,"Healthcare":1},tickerTilts:{"BRK-B":3,"SCHW":2},
+  notes:["Fed funds +1.00% from today's rate, long rates +0.40%, stocks −8%, deal fees −12%.",
+    "Chip demand −5% and data-centre capex −8% as financing gets dearer; general demand −4%.",
+    "Extra sector drag: utilities/REITs (debt-heavy) and consumer; staples/healthcare shelter a little."],
+  helps:"Banks with big deposit bases (interest income rises), Schwab-style cash sweepers, Berkshire's float, and defensive staples/healthcare.",
+  hurts:"Utilities, REITs and telecoms (heavy debt + bond-like valuations), housing-linked consumer names, and richly valued growth stocks via a higher discount rate."},
+ {id:"cuts",name:"📉 Fed cuts −1.00%",
+  byTemplate:{bank:{fed:-1,longRate:-.4,unemp:-.1,equities:8,ib:12,loanGrowth:1.5,card:1},
+    chips:{fed:-1,demand:6,capex:8},general:{fed:-1,demand:4,pricing:1}},
+  tilts:{"Utilities":4,"REITs":6,"Consumer":4},tickerTilts:{},
+  notes:["Fed funds −1.00%, long rates −0.40%, stocks +8%, deal fees +12%, loan growth +1.5%.",
+    "Chip demand +6%, capex +8%; general demand +4% with a little pricing power back."],
+  helps:"Utilities, REITs, telecoms and other debt-heavy or bond-like names; housing/consumer; growth stocks as the discount rate falls.",
+  hurts:"Asset-sensitive banks' interest income (cuts cost BAC-type banks more than hikes gain), and anyone earning yield on cash."},
+ {id:"recession",name:"🌧 Recession",
+  byTemplate:{bank:{recession:2,fed:-1,loanGrowth:-3.5},
+    chips:{demand:-18,capex:-20,asp:-8,grossMargin:-3,fed:-1},
+    general:{demand:-13,pricing:-4,fed:-1}},
+  tilts:{"Staples":8,"Healthcare":7,"Utilities":6,"Energy":-8,"Consumer":-8,"Industrials":-6,"REITs":-4,"Media & telecom":-3},
+  tickerTilts:{"WMT":6,"COST":4,"MCD":4},
+  notes:["Severe-recession shortcut for banks (defaults, fees, spending all sag) with the Fed cutting 1.00% in response.",
+    "Chip demand −18%, capex −20%, prices −8%; general demand −13% and price cuts of 4%.",
+    "Defensive sectors get a relative shelter (staples/healthcare/utilities demand held up); energy/consumer/industrials take extra hits."],
+  helps:"Nobody gains outright — the question is who falls least: staples, healthcare, utilities, Walmart/Costco-style trade-down retail, and cash-rich balance sheets.",
+  hurts:"Banks (credit losses), chip/AI names (capex pause), energy, discretionary consumer, industrials and anything leveraged."},
+ {id:"soft",name:"🌤 Soft landing",
+  byTemplate:{bank:{fed:-.5,curve:1,loanGrowth:2,equities:10,ib:15,card:3},
+    chips:{demand:12,capex:10,fed:-.5},general:{demand:6,pricing:2,fed:-.5}},
+  tilts:{"Consumer":3,"Industrials":3},tickerTilts:{},
+  notes:["Fed eases 0.50% with no recession: curve steepens, loans +2%, stocks +10%, deal fees +15%.",
+    "Chip demand +12%; general revenue +6% with pricing power."],
+  helps:"Almost everything — banks (steeper curve, clean credit), consumer, industrials and deal-driven finance most of all.",
+  hurts:"Pure defensives only relatively: staples/utilities gain least because safety is worth less when growth is fine."},
+ {id:"ai",name:"🤖 AI / data-centre boom",
+  byTemplate:{bank:{equities:8,ib:10,trading:8,loanGrowth:1},
+    chips:{demand:25,capex:20,asp:4,grossMargin:1},
+    general:{demand:4,pricing:1,opex:3}},
+  tilts:{"Tech":8,"Utilities":4,"Industrials":3,"Energy":2},tickerTilts:{"SO":3,"NEE":2,"AMZN":3,"MSFT":2},
+  notes:["Chip demand +25%, hyperscaler capex +20%, chip prices +4%, margins wider.",
+    "Big tech gets extra demand but also +3% opex for its own AI spending; utilities gain from data-centre power demand.",
+    "Banks ride the market/deal tailwind."],
+  helps:"Chip makers and equipment, the cloud giants selling AI, utilities selling the power, and electrical/industrial suppliers.",
+  hurts:"Companies paying for AI without selling it (opex drag), and anyone whose moat AI erodes — watch the competition bar stock by stock."},
+ {id:"pricewar",name:"⚔️ Competition / price war",
+  byTemplate:{bank:{depositPressure:8,card:-2,equities:-5},
+    chips:{competition:12,asp:-12,grossMargin:-3},
+    general:{pricing:-8,demand:2,grossMargin:-2}},
+  tilts:{"Consumer":-2,"Tech":-4,"Staples":-3},tickerTilts:{"WMT":7,"COST":6,"AMZN":5},
+  notes:["Chips lose 12% share and cut prices 12%; general companies cut prices 8% to hold volume (+2%).",
+    "Banks pay up 8bp for deposits as competition for funding bites.",
+    "Discount giants (Walmart/Costco/Amazon) gain share — they are the price war."],
+  helps:"The lowest-cost operators who gain share (Walmart, Costco, Amazon) and customers — not shareholders of the incumbents being undercut.",
+  hurts:"High-margin incumbents whose price is the profit: chip leaders, branded consumer, and any business without a real moat."},
+ {id:"stagflation",name:"🔥 Stagflation",
+  byTemplate:{bank:{fed:1,unemp:1.2,equities:-15,ib:-20,card:-4,loanGrowth:-2,expenses:4},
+    chips:{fed:1,demand:-12,capex:-12,grossMargin:-3,opex:5},
+    general:{fed:1,demand:-8,pricing:3,grossMargin:-2.5,opex:4}},
+  tilts:{"Energy":16,"Staples":2,"Utilities":-3,"Consumer":-6},tickerTilts:{"BRK-B":2},
+  notes:["Inflation forces Fed +1.00% while unemployment rises 1.2pp — hikes and job losses together.",
+    "Costs rise everywhere (opex +4–6%), margins squeeze despite some price pass-through (+3%).",
+    "Energy gets a commodity-price tailwind; consumer demand takes the extra hit."],
+  helps:"Energy producers (the inflation is their product), pricing-power staples, and cash-rich compounders that can buy distress.",
+  hurts:"Almost everything else: banks get credit losses despite higher rates, growth stocks get the discount-rate hit, consumers get squeezed."},
+ {id:"consumer",name:"🛍 Strong consumer",
+  byTemplate:{bank:{card:6,loanGrowth:3,equities:6,unemp:-.3},
+    chips:{demand:8},general:{demand:7,pricing:2}},
+  tilts:{"Consumer":6,"Staples":2,"Media & telecom":3,"Energy":2},tickerTilts:{"V":3,"MA":3,"HD":2},
+  notes:["Card spending +6%, loan growth +3%, unemployment down; general demand +8% with pricing power.",
+    "Consumer, payments, media and travel-linked names get extra demand."],
+  helps:"Retail, payments (Visa/Mastercard tolls), restaurants, travel/media and consumer lenders with clean credit.",
+  hurts:"Only relatively: defensives and utilities lag a risk-on consumer boom; watch card charge-offs if spending is borrowed."}];
+let finderScenario=null,finderSort="upside",finderSector="All sectors",finderBelowBuy=false;
+let finderResults=[];
+
+function finderAppliedDrivers(stock,scen){
+  const d=Object.assign(defaultDrivers(stock.template),
+    (scen.byTemplate&&scen.byTemplate[stock.template])||{});
+  const cyc=stock.cycle||1,rate=stock.rate||1;
+  const tilt=((scen.tilts&&scen.tilts[stock.sector])||0)+
+             ((scen.tickerTilts&&scen.tickerTilts[stock.ticker])||0);
+  if(tilt){
+    if(stock.template==="bank"){d.loanGrowth=(d.loanGrowth||0)+tilt*.3;d.card=(d.card||0)+tilt*.5;}
+    else if(stock.sector==="Energy"&&stock.template==="general"){
+      /* an oil-price move is mostly a price/margin event, not a volume event */
+      d.demand=(d.demand||0)+tilt*.4;d.pricing=(d.pricing||0)+tilt*.6;
+    }
+    else d.demand=(d.demand||0)+tilt;
+  }
+  /* Margin-structure calibration: the raw templates flow volume at gross margin and
+     price at ~90%, which would wipe out thin-margin giants (Walmart, UnitedHealth)
+     on a modest demand move. Scale those drivers by how much pre-tax margin the
+     company actually keeps, so a -10% demand shock is painful, not fatal. */
+  const pretaxMargin=stock.revenue?
+    (stock.netCommon/(1-(stock.tax||20)/100))/stock.revenue:.15;
+  const gmFrac=Math.max((stock.grossMargin||40)/100,.1);
+  const volF=clamp(1.7*pretaxMargin/gmFrac,.28,1);
+  const priceF=clamp(3.2*pretaxMargin,.15,1);
+  const marginF=clamp(pretaxMargin/.18,.2,1);
+  if(stock.template==="bank"){
+    d.fed=(d.fed||0)*rate;
+    d.unemp=(d.unemp||0)*cyc;
+    ["equities","trading","ib","card"].forEach(k=>{d[k]=(d[k]||0)*cyc;});
+    if(stock.ticker==="GS"||stock.ticker==="MS"){d.trading*=1.4;d.ib*=1.4;d.unemp*=.5;}
+  }else if(stock.template==="chips"){
+    ["demand","capex","competition"].forEach(k=>{d[k]=(d[k]||0)*cyc*volF;});
+    d.asp=(d.asp||0)*cyc*priceF;
+    d.grossMargin=(d.grossMargin||0)*marginF;
+    d.opex=(d.opex||0)*marginF;
+  }else{
+    ["revGrowth","demand"].forEach(k=>{d[k]=(d[k]||0)*cyc*volF;});
+    d.pricing=(d.pricing||0)*cyc*priceF;
+    d.grossMargin=(d.grossMargin||0)*marginF;
+    d.opex=(d.opex||0)*marginF;
+    d.fed=(d.fed||0)*rate;
+  }
+  DRIVERS[stock.template].forEach(def=>{
+    if(def.type!=="seg"&&d[def.id]!==undefined)d[def.id]=clamp(d[def.id],def.min,def.max);
+  });
+  return d;
+}
+function finderValuation(stock,scen){
+  const fed=((scen.byTemplate&&scen.byTemplate[stock.template])||{}).fed||0;
+  return {pe:clamp(stock.peVal*(1-fed*.03),4,45),
+    dcfGrowth:stock.dcfG,
+    discount:clamp(stock.discount+fed*.55*Math.max(stock.rate||1,.4),5,18),
+    mos:valuation.mos};
+}
+function finderWhy(stock,r,epsPct){
+  const parts=r.parts.slice().sort((a,b)=>Math.abs(b.pre)-Math.abs(a.pre));
+  const top=parts[0];
+  const pos=parts.filter(p=>p.pre>0.005).sort((a,b)=>b.pre-a.pre)[0];
+  const neg=parts.filter(p=>p.pre<-0.005).sort((a,b)=>a.pre-b.pre)[0];
+  let lead;
+  if(!top||Math.abs(top.pre)<.01)
+    lead="Barely moves in this scenario — earnings are insulated from these drivers.";
+  else if(epsPct>=1&&pos){
+    lead="Wins mainly via "+pos.label.toLowerCase()+" ("+fmtSignedB(pos.pre)+" pre-tax)";
+    if(neg&&Math.abs(neg.pre)>Math.abs(pos.pre)*.35)
+      lead+=", partly offset by "+neg.label.toLowerCase()+" ("+fmtSignedB(neg.pre)+")";
+    lead+=".";
+  }
+  else if(epsPct<=-1&&neg){
+    lead="Loses mainly via "+neg.label.toLowerCase()+" ("+fmtSignedB(neg.pre)+" pre-tax)";
+    if(pos&&Math.abs(pos.pre)>Math.abs(neg.pre)*.35)
+      lead+=", even though "+pos.label.toLowerCase()+" helps ("+fmtSignedB(pos.pre)+")";
+    lead+=".";
+  }
+  else
+    lead="Roughly a wash: "+top.label.toLowerCase()+" ("+fmtSignedB(top.pre)+
+      " pre-tax) is offset by the other drivers.";
+  return lead+" "+stock.trait;
+}
+function runFinder(scen){
+  finderScenario=scen;
+  finderResults=UNIVERSE.map(stock=>{
+    const d=finderAppliedDrivers(stock,scen);
+    const val=finderValuation(stock,scen);
+    const r=compute(stock.template,d,stock,val);
+    const epsPct=stock.eps?((r.eps-stock.eps)/Math.abs(stock.eps)*100):0;
+    const upside=stock.price?(r.fair/stock.price-1)*100:0;
+    return {stock,drivers:d,valuation:val,result:r,epsPct,upside,
+      why:finderWhy(stock,r,epsPct)};
+  });
+  renderFinderExplain();renderFinderResults();
+}
+function renderFinderExplain(){
+  const host=$("finderExplain");if(!host||!finderScenario)return;
+  const s=finderScenario;
+  host.innerHTML="<h3>Here's how I read this scenario: "+esc(s.name)+"</h3>"+
+    (s.text?"<p class='sub'>“"+esc(s.text)+"”</p>":"")+
+    "<ul style='margin:6px 0;padding-left:20px;line-height:1.5;font-size:14.5px'>"+
+    s.notes.map(n=>"<li>"+esc(n)+"</li>").join("")+"</ul>"+
+    "<div class='helpshurts'>"+
+    "<div><b class='pos'>Who this tends to help, and why</b><p>"+esc(s.helps)+"</p></div>"+
+    "<div><b class='neg'>Who this tends to hurt, and why</b><p>"+esc(s.hurts)+"</p></div></div>"+
+    "<div class='note' style='margin-top:10px'><b>How to read the ranking:</b> each stock's baseline EPS is run "+
+    "through the same bars as the single-stock model, scaled by that company's sensitivity and margin "+
+    "structure (a deposit-rich bank feels rate hikes more; a utility feels them as dearer debt; a thin-margin "+
+    "retailer feels a demand drop less violently than the raw gross-margin maths would suggest). Fair value blends scenario EPS × a P/E with an "+
+    "owner-earnings DCF; rate hikes also raise the discount rate, so valuations fall even where EPS rises. "+
+    "The good purchase price is fair value minus your margin of safety (currently "+valuation.mos+
+    "% — drag it in the valuation panel and this list updates). "+
+    "<b>This is a simplified model for education and research, not financial advice or a recommendation</b> — "+
+    "it cannot see management reactions, one-off charges, or what the price already expects.</div>";
+}
+function renderFinderResults(){
+  const host=$("finderResults");if(!host||!finderResults.length)return;
+  let rows=finderResults.slice();
+  if(finderSector!=="All sectors")rows=rows.filter(x=>x.stock.sector===finderSector);
+  if(finderBelowBuy)rows=rows.filter(x=>x.stock.price<=x.result.buy);
+  const sorters={
+    upside:(a,b)=>b.upside-a.upside,
+    eps:(a,b)=>b.epsPct-a.epsPct,
+    cheapest:(a,b)=>(a.stock.price/Math.max(a.result.buy,.01))-(b.stock.price/Math.max(b.result.buy,.01)),
+    defensive:(a,b)=>Math.min(b.epsPct,b.upside)-Math.min(a.epsPct,a.upside)};
+  rows.sort(sorters[finderSort]||sorters.upside);
+  const sortNames={upside:"biggest upside to scenario fair value",eps:"biggest EPS jump",
+    cheapest:"cheapest vs its scenario buy price (below-buy-price names first)",
+    defensive:"most defensive (smallest EPS/fair-value downside — who falls least)"};
+  $("finderResultCount").textContent=rows.length+" of "+UNIVERSE.length+" stocks shown, ranked by "+
+    sortNames[finderSort]+(finderSector!=="All sectors"?" · "+finderSector:"")+
+    (finderBelowBuy?" · only those at/below their buy price":"")+".";
+  if(!rows.length){
+    host.innerHTML="<p class='sub'>No stocks match that filter under this scenario — "+
+      "that itself is information: try removing the buy-price filter, a different sector, "+
+      "or a milder scenario.</p>";
+    return;
+  }
+  host.innerHTML=rows.map((x,i)=>{
+    const st=x.stock,r=x.result;
+    const below=st.price<=r.buy;
+    return "<article class='stock-card'>"+
+    "<div class='stock-head'><span><span class='small num'>#"+(i+1)+"</span> "+
+    "<span class='stock-ticker'>"+esc(st.ticker)+"</span> <span class='sub'>"+esc(st.name)+
+    " · "+esc(st.sector)+"</span></span>"+
+    "<span class='upside-badge num "+(x.upside>=0?"pos":"neg")+"'>"+
+    (x.upside>=0?"▲ ":"▼ ")+fmtPct(x.upside)+" to fair value</span></div>"+
+    "<div class='stock-metrics num'>"+
+    "<span><span class='vlab'>Price</span><br><span class='v'>"+fmt$(st.price)+"</span>"+
+      "<br><span class='small'>"+(st.livePrice?"live · "+esc(st.priceDate):"embedded snapshot")+"</span></span>"+
+    "<span><span class='vlab'>EPS base → scenario</span><br><span class='v'>"+fmt$(st.eps)+" → "+fmt$(r.eps)+
+      "</span><br><span class='"+(x.epsPct>=0?"pos":"neg")+"' style='font-weight:700'>"+fmtPct(x.epsPct)+"</span></span>"+
+    "<span><span class='vlab'>Scenario fair value</span><br><span class='v'>"+fmt$(r.fair)+"</span></span>"+
+    "<span><span class='vlab'>Good purchase price</span><br><span class='v pos'>"+
+      (r.buy>0.01?fmt$(r.buy):"—")+"</span>"+
+      "<br><span class='small'>"+(r.buy<=0.01?"no buy price — scenario EPS is wiped out":
+        below?"<b class='pos'>price is below it ✓</b>":
+        "price "+fmtPct((st.price/r.buy-1)*100)+" above it")+"</span></span>"+
+    "<span><span class='vlab'>Net earnings</span><br><span class='v'>"+fmtB(r.netCommon)+"</span>"+
+      "<br><span class='small'>vs "+fmtB(st.netCommon)+" base</span></span>"+
+    "<span><span class='vlab'>Template</span><br><span class='v' style='font-size:14px'>"+
+      (st.template==="bank"?"🏦 Bank":st.template==="chips"?"💾 AI chips":"🏢 General")+"</span></span>"+
+    "</div>"+
+    "<p style='margin:0 0 10px;font-size:14px;line-height:1.45'><b>Why:</b> "+esc(x.why)+"</p>"+
+    "<button class='btn primary' data-finder-open='"+esc(st.ticker)+"' style='width:100%'>Open "+
+      esc(st.ticker)+" in the full model with this scenario →</button></article>";
+  }).join("");
+  host.querySelectorAll("[data-finder-open]").forEach(btn=>
+    btn.addEventListener("click",()=>openFinderStock(btn.dataset.finderOpen)));
+}
+async function openFinderStock(ticker){
+  const x=finderResults.find(y=>y.stock.ticker===ticker);if(!x)return;
+  base=Object.assign({},x.stock);template=x.stock.template;
+  drivers=Object.assign({},x.drivers);
+  valuation=Object.assign({},x.valuation);
+  undoDrivers=null;$("undoCustomBtn").disabled=true;
+  $("tickerInput").value=ticker;
+  syncTemplateSeg();renderDrivers();renderValuationDrivers();renderProbSliders();
+  renderBaseline();update();
+  setStatus("Embedded baseline · "+ticker+" (finder scenario applied)","");
+  log("Opened "+ticker+" from the finder with scenario '"+finderScenario.name+"' applied. "+
+      "Trying a live quote refresh…");
+  const bars=document.getElementById("driversTitle");
+  if(bars)bars.scrollIntoView({behavior:"smooth",block:"start"});
+  try{
+    const q=await fetchQuote(ticker);
+    if(base.ticker===ticker){
+      base.price=q.price;
+      base.source+=" Price updated live from "+q.src+" ($"+q.price+").";
+      renderBaseline();update();
+      setStatus("Live quote · embedded filings · "+ticker,"live");
+    }
+  }catch(e){
+    log("Live quote for "+ticker+" failed ("+e.message+") — embedded snapshot price kept and labelled.");
+  }
+}
+/* plain-language helps/hurts for custom / current-bars scenarios */
+function explainFromSettings(byTemplate,tilts){
+  const bank=byTemplate.bank||{},chips=byTemplate.chips||{},gen=byTemplate.general||{};
+  const fed=bank.fed!==undefined?bank.fed:(gen.fed||0);
+  const helps=[],hurts=[];
+  if(fed>0){helps.push("deposit-rich banks (interest income rises) and cash earners");
+    hurts.push("utilities, REITs, telecoms and other debt-heavy names, plus richly valued growth via a higher discount rate");}
+  if(fed<0){helps.push("debt-heavy and bond-like names (utilities, REITs), housing/consumer, and growth valuations");
+    hurts.push("asset-sensitive banks' interest income");}
+  if((bank.recession||0)>0||(gen.demand||0)<-8||(chips.demand||0)<-8){
+    helps.push("defensives that fall least — staples, healthcare, utilities, trade-down retail");
+    hurts.push("banks (credit losses), cyclicals, energy and capex-driven chip names");}
+  if((chips.demand||0)>8||(chips.capex||0)>8){helps.push("chip makers, equipment and the cloud giants selling AI");
+    hurts.push("companies paying for AI without selling it");}
+  if((chips.competition||0)>0||(gen.pricing||0)<-3){helps.push("lowest-cost share gainers (discount giants)");
+    hurts.push("high-margin incumbents whose price is the profit");}
+  if((gen.demand||0)>5||(bank.card||0)>2){helps.push("consumer, payments and travel/media names");
+    hurts.push("pure defensives, relatively — safety is worth less in a boom");}
+  Object.keys(tilts||{}).forEach(sec=>{
+    if(tilts[sec]>3)helps.push(sec.toLowerCase()+" (your scenario lifts that sector directly)");
+    if(tilts[sec]<-3)hurts.push(sec.toLowerCase()+" (your scenario hits that sector directly)");});
+  return {helps:helps.length?helps.join("; ")+".":"No clear winners — effects are small or offsetting; check the EPS column.",
+          hurts:hurts.length?hurts.join("; ")+".":"No clear losers — effects are small or offsetting; check the EPS column."};
+}
+function detectSectorTilts(text){
+  const t=" "+text.toLowerCase()+" ",tilts={},notes=[];
+  const dir=re=>{const m=t.match(re);if(!m)return 0;
+    const around=t.slice(Math.max(0,m.index-40),m.index+m[0].length+40);
+    const up=/(surge|spike|rise|rising|jump|boom|soar|higher|strong|grow|expand|up\b)/.test(around);
+    const down=/(crash|collapse|fall|drop|plunge|weak|slump|lower|shrink|pull back|cut back|retrench|down\b)/.test(around);
+    return up&&!down?1:down&&!up?-1:0;};
+  const add=(sector,val,note)=>{tilts[sector]=(tilts[sector]||0)+val;notes.push(note);};
+  let d;
+  if(d=dir(/oil|energy prices?|gas prices?|opec/))
+    add("Energy",12*d,"Oil/energy prices "+(d>0?"up":"down")+": energy earnings swing with the commodity; consumers/industrials feel the opposite.");
+  if(d=dir(/housing|home sales|mortgage/)){
+    add("Consumer",6*d,"Housing "+(d>0?"strong":"weak")+": Home Depot and housing-linked consumer names follow.");
+    add("REITs",4*d,"Housing also moves property landlords.");}
+  if(d=dir(/\bai\b|artificial intelligence|data[-\s]?cent/))
+    add("Tech",7*d,"AI/data-centre momentum "+(d>0?"up":"down")+": cloud giants gain/lose alongside the chip makers.");
+  if(/defense|defence|military|rearm/.test(t))
+    add("Industrials",6,"Defence/military spending up: aerospace and industrial suppliers gain.");
+  if(d=dir(/travel|tourism|airlines?|hotels?/)){
+    add("Consumer",4*d,"Travel "+(d>0?"booming":"slumping")+": consumer and media names feel it.");
+    add("Media & telecom",3*d,"Travel also lifts media/parks demand.");}
+  if(/tariffs?|trade war/.test(t)){
+    add("Consumer",-5,"Tariffs: import costs squeeze consumer margins and prices.");
+    add("Tech",-4,"Tariffs also hit hardware supply chains.");
+    add("Industrials",-3,"Tariffs raise industrial input costs.");}
+  if(/strong dollar|dollar (?:rises|surges|strengthens)/.test(t)){
+    add("Tech",-3,"Strong dollar: overseas earnings translate back into fewer dollars.");
+    add("Staples",-3,"Strong dollar trims global staples' translated profits.");}
+  if(/drug prices?|pharma pricing|medicare negotiation/.test(t))
+    add("Healthcare",-5,"Drug-pricing pressure: pharma margins get squeezed.");
+  if(d=dir(/consumer (?:spending|confidence)|consumers? (?:pull back|cut back|retrench)|shoppers?|retail sales/))
+    add("Consumer",6*d,"Consumer "+(d>0?"strong":"pulling back")+": retail/restaurant demand follows.");
+  return {tilts,notes};
+}
+function finderFromCustomText(){
+  const text=$("finderText").value.trim();
+  if(!text){$("finderSpeechStatus").textContent=
+    "Type or speak a scenario first — or tap a preset above.";return;}
+  const origTemplate=template,byTemplate={},notes=[];
+  ["bank","chips","general"].forEach(tmpl=>{
+    template=tmpl;
+    const parsed=parseScenario(text);
+    byTemplate[tmpl]=parsed.settings;
+    parsed.notes.forEach(n=>{
+      const def=DRIVERS[tmpl].find(x=>x.id===n.id);
+      const line=(tmpl==="bank"?"Banks":tmpl==="chips"?"Chips":"General")+": "+
+        def.label+" → "+driverValueText(def,parsed.settings[n.id])+" — "+n.why;
+      if(!notes.includes(line))notes.push(line);
+    });
+  });
+  template=origTemplate;
+  const sector=detectSectorTilts(text);
+  sector.notes.forEach(n=>notes.push("Sector tilt: "+n));
+  if(!notes.length){
+    $("finderExplain").innerHTML="<div class='note'><b>I couldn't pick out any scenario settings from that.</b> "+
+      "Try naming a force and a direction or size — e.g. “Fed hikes twice, oil surges, consumers pull back”, "+
+      "“recession hits, demand falls 20%”, “AI spending booms, competition takes 15% share”. "+
+      "The ranking below still shows the previous scenario.</div>";
+    return;
+  }
+  const ex=explainFromSettings(byTemplate,sector.tilts);
+  runFinder({name:"Your custom scenario",text,byTemplate,tilts:sector.tilts,
+    tickerTilts:{},notes,helps:ex.helps,hurts:ex.hurts});
+  log("Finder custom scenario applied across "+UNIVERSE.length+" stocks: \""+text+"\"");
+}
+function finderFromCurrentBars(){
+  const byTemplate={bank:{},chips:{},general:{}},notes=[];
+  byTemplate[template]=Object.assign({},drivers);
+  DRIVERS[template].forEach(def=>{
+    if(Math.abs(drivers[def.id]-def.def)>1e-9)
+      notes.push("Your bars ("+template+"): "+def.label+" → "+driverValueText(def,drivers[def.id])+".");
+  });
+  const fed=drivers.fed||0;
+  const demand=drivers.demand!==undefined?drivers.demand:
+    drivers.revGrowth!==undefined?drivers.revGrowth:
+    drivers.equities!==undefined?drivers.equities/2:0;
+  const pricing=drivers.pricing!==undefined?drivers.pricing:
+    drivers.asp!==undefined?drivers.asp:0;
+  if(template!=="bank")byTemplate.bank={fed,equities:demand*1.2,card:demand*.3,
+    loanGrowth:demand*.15,unemp:demand<-8?1:demand>8?-.2:0,
+    recession:demand<-15?2:demand<-8?1:0};
+  if(template!=="chips")byTemplate.chips={fed,demand,asp:pricing,
+    competition:pricing<-3?Math.min(30,-pricing*1.5):0,capex:demand*.8};
+  if(template!=="general")byTemplate.general={fed,demand,pricing};
+  if(!notes.length)notes.push("All bars are at baseline — so this ranks stocks at baseline fair value vs price. Drag some bars in the model below and try again.");
+  notes.push("Other templates were translated from your bars (rate move, demand and pricing carried across) so every sector is judged on the same future.");
+  const ex=explainFromSettings(byTemplate,{});
+  runFinder({name:"Your current bars ("+base.ticker+" "+template+" template)",
+    byTemplate,tilts:{},tickerTilts:{},notes,helps:ex.helps,hurts:ex.hurts});
+  log("Finder run from current "+template+" bars across "+UNIVERSE.length+" stocks.");
+}
+async function finderRefreshPrices(){
+  const btn=$("finderRefreshBtn");btn.disabled=true;
+  $("finderDataNote").textContent="Trying Stooq for live prices…";
+  try{
+    const symbols=UNIVERSE.map(s=>s.ticker.toLowerCase()+".us").join(",");
+    const csv=await fetchText("https://stooq.com/q/l/?s="+symbols+"&f=sd2t2ohlcv&h&e=csv",20000);
+    const lines=csv.trim().split(/\n/);let updated=0;
+    lines.slice(1).forEach(line=>{
+      const c=line.split(",");
+      const ticker=(c[0]||"").replace(/\.US$/i,"").toUpperCase();
+      const close=parseFloat(c[6]);
+      const stock=UNIVERSE.find(s=>s.ticker===ticker);
+      if(stock&&isFinite(close)&&close>0){
+        stock.price=close;stock.livePrice=true;stock.priceDate=c[1]||"Stooq";
+        updated++;
+      }
+    });
+    if(!updated)throw new Error("no usable rows returned");
+    $("finderDataNote").innerHTML="<b>Prices refreshed live from Stooq</b> for "+updated+" of "+
+      UNIVERSE.length+" stocks ("+new Date().toLocaleString()+"). EPS/baselines remain the embedded "+
+      "snapshot — tap a stock and use the data section to refresh its filings from SEC EDGAR.";
+    log("Finder prices refreshed from Stooq: "+updated+"/"+UNIVERSE.length+".");
+    if(finderScenario)runFinder(finderScenario);
+  }catch(e){
+    $("finderDataNote").innerHTML="<b>Live price refresh failed</b> ("+esc(e.message)+
+      ") — embedded snapshot prices kept and labelled as such, never dressed up as live.";
+    log("Finder Stooq refresh failed: "+e.message);
+  }finally{btn.disabled=false;}
+}
+function setupFinderSpeech(){
+  const btn=$("finderMicBtn"),status=$("finderSpeechStatus");
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){btn.disabled=true;
+    btn.textContent="🎙 Voice not supported in this browser — type instead";return;}
+  let rec=null,listening=false,baseText="";
+  btn.addEventListener("click",()=>{
+    if(listening){rec.stop();return;}
+    rec=new SR();rec.lang="en-US";rec.interimResults=true;rec.continuous=true;
+    baseText=$("finderText").value.trim();
+    rec.onresult=e=>{
+      let finalTxt="",interim="";
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        if(e.results[i].isFinal)finalTxt+=e.results[i][0].transcript;
+        else interim+=e.results[i][0].transcript;
+      }
+      if(finalTxt)baseText=(baseText?baseText+" ":"")+finalTxt.trim();
+      $("finderText").value=(baseText+(interim?" "+interim:"")).trim();
+      status.textContent="Listening… tap Stop when you're done, then Find stocks.";
+    };
+    rec.onerror=e=>{status.textContent=
+      e.error==="not-allowed"||e.error==="service-not-allowed"
+      ?"Microphone permission was blocked — allow it in the browser, or just type your scenario."
+      :"Voice input stopped ("+e.error+") — your text so far is kept; typing still works.";};
+    rec.onend=()=>{listening=false;btn.textContent="🎙 Speak scenario";
+      btn.classList.remove("mic-live");
+      if($("finderText").value.trim())
+        status.textContent="Got it — check the words above, edit if needed, then Find stocks.";};
+    try{rec.start();listening=true;btn.textContent="⏹ Stop listening";
+      btn.classList.add("mic-live");
+      status.textContent="Listening… describe the future, e.g. “Recession hits and oil prices surge.”";}
+    catch(err){status.textContent="Couldn't start voice input ("+err.message+") — typing still works.";}
+  });
+}
+(function initFinder(){
+  $("finderCount").textContent=UNIVERSE.length+" well-known stocks";
+  $("finderDataNote").innerHTML="<b>Data honesty:</b> prices and EPS below start from a rounded "+
+    "<b>embedded snapshot</b> in this app (Dec 2026; BAC/NVDA from their latest filings) — "+
+    "<b>not live</b>, and labelled that way on every card. Use the Stooq refresh button, or tap a "+
+    "stock to try live SEC EDGAR filings + quote in the full model.";
+  const presetHost=$("finderPresets");
+  FINDER_PRESETS.forEach(p=>{
+    const b=document.createElement("button");b.type="button";b.textContent=p.name;
+    b.addEventListener("click",()=>runFinder(p));
+    presetHost.appendChild(b);
+  });
+  const sectors=["All sectors"].concat(
+    Array.from(new Set(UNIVERSE.map(s=>s.sector))).sort());
+  $("finderSector").innerHTML=sectors.map(s=>"<option>"+esc(s)+"</option>").join("");
+  $("finderSector").addEventListener("change",e=>{
+    finderSector=e.target.value;renderFinderResults();});
+  document.querySelectorAll("#finderSort button").forEach(btn=>
+    btn.addEventListener("click",()=>{
+      finderSort=btn.dataset.sort;
+      document.querySelectorAll("#finderSort button").forEach(b=>
+        b.setAttribute("aria-pressed",String(b===btn)));
+      renderFinderResults();
+    }));
+  $("finderBelowBuy").addEventListener("click",()=>{
+    finderBelowBuy=!finderBelowBuy;
+    $("finderBelowBuy").setAttribute("aria-pressed",String(finderBelowBuy));
+    renderFinderResults();
+  });
+  $("finderApplyBtn").addEventListener("click",finderFromCustomText);
+  $("finderUseBarsBtn").addEventListener("click",finderFromCurrentBars);
+  $("finderRefreshBtn").addEventListener("click",finderRefreshPrices);
+  setupFinderSpeech();
+  runFinder(FINDER_PRESETS[0]);
+  window.__finderReady=true;
 })();
 
 /* ============ wiring ============ */
